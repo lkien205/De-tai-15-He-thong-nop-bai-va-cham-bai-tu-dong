@@ -1,0 +1,56 @@
+package com.example.gradingsystem.service;
+
+import com.example.gradingsystem.dto.Dtos;
+import com.example.gradingsystem.model.Assignment;
+import com.example.gradingsystem.model.Student;
+import com.example.gradingsystem.model.Submission;
+import com.example.gradingsystem.repository.AssignmentRepository;
+import com.example.gradingsystem.repository.StudentRepository;
+import com.example.gradingsystem.repository.SubmissionRepository;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Profile("api")
+public class SubmissionService {
+    private final SubmissionRepository submissions;
+    private final AssignmentRepository assignments;
+    private final StudentRepository students;
+    private final ApplicationEventPublisher eventPublisher;
+
+    public SubmissionService(SubmissionRepository submissions,
+                             AssignmentRepository assignments,
+                             StudentRepository students,
+                             ApplicationEventPublisher eventPublisher) {
+        this.submissions = submissions;
+        this.assignments = assignments;
+        this.students = students;
+        this.eventPublisher = eventPublisher;
+    }
+
+    @Transactional
+    public Submission create(Long assignmentId, Dtos.CreateSubmissionRequest request) {
+        Assignment assignment = assignments.findById(assignmentId)
+                .orElseThrow(() -> new IllegalArgumentException("Assignment not found: " + assignmentId));
+        Student student = students.findById(request.studentId())
+                .orElseThrow(() -> new IllegalArgumentException("Student not found: " + request.studentId()));
+
+        Submission submission = submissions.save(new Submission(assignment, student, request.content()));
+        eventPublisher.publishEvent(new SubmissionSubmittedEvent(submission.getId()));
+        return submission;
+    }
+
+    public Submission findById(Long id) {
+        return submissions.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Submission not found: " + id));
+    }
+
+    public java.util.List<Submission> findByStudent(Long studentId) {
+        if (!students.existsById(studentId)) {
+            throw new IllegalArgumentException("Student not found: " + studentId);
+        }
+        return submissions.findByStudentIdOrderBySubmittedAtDesc(studentId);
+    }
+}
