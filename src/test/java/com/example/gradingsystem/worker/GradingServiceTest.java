@@ -8,6 +8,8 @@ import com.example.gradingsystem.model.SubmissionStatus;
 import com.example.gradingsystem.repository.SubmissionRepository;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -41,6 +43,27 @@ class GradingServiceTest {
         assertNotNull(result.feedback());
         assertNotNull(result.gradedAt());
         verify(submissions).save(submission);
+    }
+
+    @Test
+    void gradeAndPersistAppliesTheLatePenaltyWithoutLosingTheRawScore() {
+        Assignment assignment = new Assignment("Assignment", "Description");
+        assignment.updateDeadline(Instant.now().minus(48, ChronoUnit.HOURS), 10, true);
+        Submission submission = new Submission(
+                assignment,
+                new Student("Student"),
+                "thuật toán giải thích ví dụ kết quả code test " + "bài làm ".repeat(20)
+        );
+        when(submissions.findById(1L)).thenReturn(Optional.of(submission));
+        when(submissions.save(submission)).thenReturn(submission);
+
+        Dtos.GradingResult result = gradingService.gradeAndPersist(1L);
+
+        assertTrue(result.late());
+        assertEquals(100, result.rawScore());
+        assertEquals(20, result.latePenalty());
+        assertEquals(80, result.score());
+        assertTrue(result.feedback().contains("Trừ 20 điểm do nộp trễ"));
     }
 
     private Submission newSubmission(String content) {

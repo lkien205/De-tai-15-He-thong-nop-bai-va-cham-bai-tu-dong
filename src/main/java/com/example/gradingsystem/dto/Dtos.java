@@ -3,6 +3,8 @@ package com.example.gradingsystem.dto;
 import com.example.gradingsystem.model.SubmissionStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 
 import java.time.Instant;
 
@@ -12,7 +14,15 @@ public class Dtos {
             @NotBlank String content
     ) {}
 
-    public record AssignmentResponse(Long id, String title, String description) {}
+    public record AssignmentResponse(
+            Long id,
+            String title,
+            String description,
+            Long classId,
+            Instant dueAt,
+            int latePenaltyPerDay,
+            boolean allowLate
+    ) {}
 
     public record StudentResponse(Long id, String name, long submissionCount) {}
 
@@ -24,8 +34,50 @@ public class Dtos {
             Instant submittedAt,
             SubmissionStatus status,
             Integer score,
+            Integer rawScore,
+            int latePenalty,
+            boolean late,
+            Instant dueAt,
             String feedback,
             Instant gradedAt
+    ) {}
+
+    public record AssignmentDeadlineRequest(
+            @NotNull Instant dueAt,
+            @Min(0) @Max(100) int latePenaltyPerDay,
+            @NotNull Boolean allowLate
+    ) {}
+
+    public record AssignmentScheduleResponse(
+            Long id,
+            String title,
+            String description,
+            Long classId,
+            Instant dueAt,
+            int latePenaltyPerDay,
+            boolean allowLate
+    ) {}
+
+    public record ScheduleEventRequest(
+            @NotBlank String title,
+            @NotNull com.example.gradingsystem.model.ScheduleEventType type,
+            @NotNull Instant startsAt,
+            @NotNull Instant endsAt,
+            String room,
+            String description
+    ) {}
+
+    public record ScheduleEventResponse(
+            Long id,
+            Long classId,
+            String classCode,
+            String courseCode,
+            String title,
+            com.example.gradingsystem.model.ScheduleEventType type,
+            Instant startsAt,
+            Instant endsAt,
+            String room,
+            String description
     ) {}
 
     public record GradingRequest(Long submissionId) {}
@@ -36,6 +88,9 @@ public class Dtos {
             Long assignmentId,
             SubmissionStatus status,
             Integer score,
+            Integer rawScore,
+            int latePenalty,
+            boolean late,
             String feedback,
             Instant gradedAt
     ) {}

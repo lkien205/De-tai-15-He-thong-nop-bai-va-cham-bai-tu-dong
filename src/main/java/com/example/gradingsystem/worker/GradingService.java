@@ -8,6 +8,9 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.Instant;
+
 @Service
 @Profile("worker")
 public class GradingService {
@@ -26,14 +29,18 @@ public class GradingService {
     @Transactional
     public Dtos.GradingResult gradeAndPersist(Long submissionId) {
         Submission submission = findSubmission(submissionId);
-        int score = simulateScore(submission.getContent());
-        String feedback = score >= 80
+        int rawScore = simulateScore(submission.getContent());
+        int latePenalty = calculateLatePenalty(submission, rawScore);
+        String feedback = rawScore >= 80
                 ? "Bài làm tốt. Nội dung có cấu trúc rõ ràng."
-                : score >= 50
+                : rawScore >= 50
                 ? "Đạt yêu cầu cơ bản. Cần bổ sung giải thích và ví dụ."
                 : "Cần hoàn thiện nội dung và nộp lại.";
+        if (latePenalty > 0) {
+            feedback += " Trừ " + latePenalty + " điểm do nộp trễ.";
+        }
 
-        submission.setResult(score, feedback);
+        submission.setResult(rawScore, latePenalty, feedback);
         submissions.save(submission);
 
         return new Dtos.GradingResult(
@@ -42,9 +49,25 @@ public class GradingService {
                 submission.getAssignment().getId(),
                 submission.getStatus(),
                 submission.getScore(),
+                submission.getRawScore(),
+                submission.getLatePenalty(),
+                submission.isLate(),
                 submission.getFeedback(),
                 submission.getGradedAt()
         );
+    }
+
+    private int calculateLatePenalty(Submission submission, int rawScore) {
+        Instant dueAt = submission.getDueAtSnapshot();
+        int penaltyPerDay = submission.getLatePenaltyPerDaySnapshot();
+        if (dueAt == null || !submission.getSubmittedAt().isAfter(dueAt) || penaltyPerDay <= 0) {
+            return 0;
+        }
+
+        long lateSeconds = Duration.between(dueAt, submission.getSubmittedAt()).getSeconds();
+        long lateDays = (lateSeconds + 86_399L) / 86_400L;
+        long daysToZero = (rawScore + (long) penaltyPerDay - 1) / penaltyPerDay;
+        return lateDays >= daysToZero ? rawScore : (int) (lateDays * penaltyPerDay);
     }
 
     private Submission findSubmission(Long submissionId) {

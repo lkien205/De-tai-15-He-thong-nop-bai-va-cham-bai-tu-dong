@@ -34,7 +34,15 @@ public class AssignmentController {
     @GetMapping("/assignments")
     public List<Dtos.AssignmentResponse> assignments() {
         return assignments.findAll().stream()
-                .map(a -> new Dtos.AssignmentResponse(a.getId(), a.getTitle(), a.getDescription()))
+                .map(a -> new Dtos.AssignmentResponse(
+                        a.getId(),
+                        a.getTitle(),
+                        a.getDescription(),
+                        a.getAcademicClass() == null ? null : a.getAcademicClass().getId(),
+                        a.getDueAt(),
+                        a.getLatePenaltyPerDay(),
+                        a.isAllowLate()
+                ))
                 .toList();
     }
 
@@ -75,6 +83,10 @@ public class AssignmentController {
                 s.getSubmittedAt(),
                 s.getStatus(),
                 s.getScore(),
+                s.getRawScore(),
+                s.getLatePenalty(),
+                s.isLate(),
+                s.getDueAtSnapshot(),
                 s.getFeedback(),
                 s.getGradedAt()
         );

@@ -1,6 +1,7 @@
 package com.example.gradingsystem.model;
 
 import jakarta.persistence.*;
+import java.time.Instant;
 
 @Entity
 @Table(name = "assignments")
@@ -19,6 +20,14 @@ public class Assignment {
     @JoinColumn(name = "class_id")
     private AcademicClass academicClass;
 
+    private Instant dueAt;
+
+    @Column(nullable = false, columnDefinition = "integer not null default 0")
+    private int latePenaltyPerDay;
+
+    @Column(nullable = false, columnDefinition = "boolean not null default true")
+    private boolean allowLate = true;
+
     protected Assignment() {}
 
     public Assignment(String title, String description) {
@@ -35,8 +44,17 @@ public class Assignment {
     public String getTitle() { return title; }
     public String getDescription() { return description; }
     public AcademicClass getAcademicClass() { return academicClass; }
+    public Instant getDueAt() { return dueAt; }
+    public int getLatePenaltyPerDay() { return latePenaltyPerDay; }
+    public boolean isAllowLate() { return allowLate; }
 
     public void assignToClass(AcademicClass academicClass) {
         this.academicClass = academicClass;
+    }
+
+    public void updateDeadline(Instant dueAt, int latePenaltyPerDay, boolean allowLate) {
+        this.dueAt = dueAt;
+        this.latePenaltyPerDay = latePenaltyPerDay;
+        this.allowLate = allowLate;
     }
 }
