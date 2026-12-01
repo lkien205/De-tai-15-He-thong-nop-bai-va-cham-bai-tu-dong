@@ -302,6 +302,7 @@
     <button class="tab-button" id="tab-submit" type="button" role="tab" aria-selected="false" aria-controls="panel-submit" data-tab="submit" tabindex="-1">Nộp bài</button>
     <button class="tab-button" id="tab-submissions" type="button" role="tab" aria-selected="false" aria-controls="panel-submissions" data-tab="submissions" tabindex="-1">Bài đã nộp</button>
     <button class="tab-button" id="tab-academic" type="button" role="tab" aria-selected="false" aria-controls="panel-academic" data-tab="academic" tabindex="-1">Lớp học</button>
+    <button class="tab-button" id="tab-schedule" type="button" role="tab" aria-selected="false" aria-controls="panel-schedule" data-tab="schedule" tabindex="-1">Lịch học</button>
   </nav>
 
   <main>
@@ -507,6 +508,70 @@
         </div>
       </div>
     </section>
+
+    <section class="panel" id="panel-schedule" role="tabpanel" aria-labelledby="tab-schedule" hidden>
+      <div class="panel-heading">
+        <h2>Lịch học, lịch kiểm tra và hạn nộp</h2>
+        <p class="muted">Lịch dùng múi giờ của trình duyệt. Mỗi ngày trễ được tính theo 24 giờ bắt đầu từ hạn nộp.</p>
+      </div>
+      <div class="management-controls">
+        <div>
+          <label for="schedule-class">Lớp</label>
+          <select id="schedule-class" required></select>
+        </div>
+        <div>
+          <label for="schedule-assignment">Bài tập của lớp</label>
+          <select id="schedule-assignment" required></select>
+        </div>
+        <div>
+          <label for="assignment-deadline">Hạn nộp</label>
+          <input id="assignment-deadline" type="datetime-local" required>
+        </div>
+        <div>
+          <label for="late-penalty">Điểm trừ mỗi ngày trễ</label>
+          <input id="late-penalty" type="number" min="0" max="100" value="0" required>
+        </div>
+        <div>
+          <label for="allow-late">Cho phép nộp trễ</label>
+          <select id="allow-late">
+            <option value="true">Có, áp dụng điểm trừ</option>
+            <option value="false">Không</option>
+          </select>
+        </div>
+        <button class="small-button" id="save-deadline" type="button">Lưu hạn nộp</button>
+      </div>
+      <div class="management-grid">
+        <form class="management-card" id="schedule-event-form">
+          <h3>Thêm lịch học hoặc lịch kiểm tra</h3>
+          <label for="schedule-title">Tên sự kiện</label>
+          <input id="schedule-title" required>
+          <label for="schedule-type">Loại sự kiện</label>
+          <select id="schedule-type">
+            <option value="CLASS">Buổi học</option>
+            <option value="EXAM">Kiểm tra</option>
+            <option value="OTHER">Khác</option>
+          </select>
+          <label for="schedule-start">Bắt đầu</label>
+          <input id="schedule-start" type="datetime-local" required>
+          <label for="schedule-end">Kết thúc</label>
+          <input id="schedule-end" type="datetime-local" required>
+          <label for="schedule-room">Phòng học</label>
+          <input id="schedule-room">
+          <label for="schedule-description">Mô tả</label>
+          <input id="schedule-description">
+          <button class="primary-button" type="submit">Thêm sự kiện</button>
+        </form>
+        <article class="management-card">
+          <h3>Lịch của lớp</h3>
+          <ul class="management-list" id="schedule-events"></ul>
+        </article>
+        <article class="management-card">
+          <h3>Hạn nộp các bài tập</h3>
+          <ul class="management-list" id="class-deadlines"></ul>
+        </article>
+      </div>
+      <p class="management-message" id="schedule-message" role="status" aria-live="polite"></p>
+    </section>
   </main>
 
   <script>
@@ -522,15 +587,19 @@
     const themeToggle = document.getElementById("theme-toggle");
     const rosterStudentSelect = document.getElementById("roster-student");
     const classSelect = document.getElementById("management-class");
+    const scheduleClassSelect = document.getElementById("schedule-class");
+    const scheduleAssignmentSelect = document.getElementById("schedule-assignment");
     const tabButtons = Array.from(document.querySelectorAll('[role="tab"]'));
     const panels = new Map(
       Array.from(document.querySelectorAll('[role="tabpanel"]'))
         .map((panel) => [panel.id, panel])
     );
     const assignmentNames = new Map();
+    const assignmentRecords = new Map();
     let cachedStudents = [];
     let notificationSocket;
     let notificationReconnectTimer;
+    let editingScheduleEventId = null;
 
     function applyTheme(theme) {
       const isModern = theme === "modern";
@@ -604,6 +673,7 @@
       try {
         const assignments = await api("/assignments");
         assignmentNames.clear();
+        assignmentRecords.clear();
         assignmentList.replaceChildren();
         assignmentSelect.replaceChildren();
         document.getElementById("assignment-count").textContent = assignments.length;
@@ -618,6 +688,7 @@
         assignmentList.className = "card-grid";
         assignments.forEach((assignment) => {
           assignmentNames.set(assignment.id, assignment.title);
+          assignmentRecords.set(String(assignment.id), assignment);
           const card = document.createElement("article");
           card.className = "assignment-card";
           const title = document.createElement("h3");
@@ -625,6 +696,14 @@
           const description = document.createElement("p");
           description.className = "muted";
           description.textContent = assignment.description;
+          if (assignment.dueAt) {
+            const deadline = document.createElement("p");
+            deadline.className = "muted";
+            deadline.textContent = `Hạn nộp: ${new Date(assignment.dueAt).toLocaleString("vi-VN")}`;
+            card.append(title, description, deadline);
+          } else {
+            card.append(title, description);
+          }
           const action = document.createElement("button");
           action.className = "small-button";
           action.type = "button";
@@ -633,7 +712,7 @@
             assignmentSelect.value = String(assignment.id);
             activateTab("submit");
           });
-          card.append(title, description, action);
+          card.append(action);
           assignmentList.append(card);
           createOption(assignmentSelect, assignment.id, assignment.title);
         });
@@ -789,6 +868,12 @@
           "Chọn lớp"
         );
         setSelectOptions(
+          scheduleClassSelect,
+          classes,
+          (academicClass) => `${academicClass.classCode} · ${academicClass.name}`,
+          "Chọn lớp"
+        );
+        setSelectOptions(
           document.getElementById("class-teacher"),
           teachers,
           (teacher) => `${teacher.fullName} · ${teacher.email}`,
@@ -848,6 +933,7 @@
             try {
               await api(`/classes/${classId}/students/${student.studentId}`, { method: "DELETE" });
               await loadClassDetails();
+              await loadScheduleDetails();
               await refreshStudentSummary();
               setAcademicMessage("Đã gỡ sinh viên khỏi lớp.", "success");
             } catch (error) {
@@ -872,6 +958,132 @@
         renderManagementList("class-assignments", assignments, (assignment) => assignment.title);
       } catch (error) {
         setAcademicMessage(`Không tải được roster của lớp: ${error.message}`, "error");
+      }
+    }
+
+    function setScheduleMessage(text, kind = "") {
+      const status = document.getElementById("schedule-message");
+      status.className = `management-message ${kind}`.trim();
+      status.textContent = text;
+    }
+
+    function setScheduleFormEditing(eventId) {
+      editingScheduleEventId = eventId;
+      document.querySelector("#schedule-event-form button[type='submit']").textContent =
+        eventId === null ? "Thêm sự kiện" : "Cập nhật sự kiện";
+    }
+
+    function toLocalDateTime(value) {
+      const date = new Date(value);
+      return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 16);
+    }
+
+    function renderScheduleEvents(classId, events) {
+      const list = document.getElementById("schedule-events");
+      list.replaceChildren();
+      if (events.length === 0) {
+        const empty = document.createElement("li");
+        empty.className = "muted";
+        empty.textContent = "Chưa có sự kiện.";
+        list.append(empty);
+        return;
+      }
+
+      events.forEach((scheduleEvent) => {
+        const row = document.createElement("li");
+        const start = new Date(scheduleEvent.startsAt).toLocaleString("vi-VN");
+        const end = new Date(scheduleEvent.endsAt).toLocaleString("vi-VN");
+        row.append(document.createTextNode(
+          `${scheduleEvent.title} · ${scheduleEvent.type} · ${start} - ${end}${scheduleEvent.room ? ` · ${scheduleEvent.room}` : ""} `
+        ));
+        const edit = document.createElement("button");
+        edit.className = "small-button";
+        edit.type = "button";
+        edit.textContent = "Sửa";
+        edit.addEventListener("click", () => {
+          editingScheduleEventId = scheduleEvent.id;
+          document.getElementById("schedule-title").value = scheduleEvent.title;
+          document.getElementById("schedule-type").value = scheduleEvent.type;
+          document.getElementById("schedule-start").value = toLocalDateTime(scheduleEvent.startsAt);
+          document.getElementById("schedule-end").value = toLocalDateTime(scheduleEvent.endsAt);
+          document.getElementById("schedule-room").value = scheduleEvent.room || "";
+          document.getElementById("schedule-description").value = scheduleEvent.description || "";
+          setScheduleFormEditing(scheduleEvent.id);
+          document.getElementById("schedule-title").focus();
+        });
+        const remove = document.createElement("button");
+        remove.className = "small-button";
+        remove.type = "button";
+        remove.textContent = "Gỡ";
+        remove.addEventListener("click", async () => {
+          try {
+            await api(`/classes/${classId}/schedule/${scheduleEvent.id}`, { method: "DELETE" });
+            if (editingScheduleEventId === scheduleEvent.id) {
+              document.getElementById("schedule-event-form").reset();
+              setScheduleFormEditing(null);
+            }
+            await loadScheduleDetails();
+            setScheduleMessage("Đã gỡ sự kiện khỏi lịch.", "success");
+          } catch (error) {
+            setScheduleMessage(`Không gỡ được sự kiện: ${error.message}`, "error");
+          }
+        });
+        row.append(edit, document.createTextNode(" "), remove);
+        list.append(row);
+      });
+    }
+
+    function loadSelectedDeadline() {
+      const assignment = assignmentRecords.get(scheduleAssignmentSelect.value);
+      if (!assignment) return;
+      document.getElementById("assignment-deadline").value =
+        assignment.dueAt ? toLocalDateTime(assignment.dueAt) : "";
+      document.getElementById("late-penalty").value = assignment.latePenaltyPerDay ?? 0;
+      document.getElementById("allow-late").value = String(assignment.allowLate !== false);
+    }
+
+    async function loadScheduleDetails() {
+      const classId = scheduleClassSelect.value;
+      if (!classId) {
+        setSelectOptions(scheduleAssignmentSelect, [], () => "", "Chọn bài tập");
+        renderManagementList("schedule-events", [], () => "");
+        renderManagementList("class-deadlines", [], () => "");
+        return;
+      }
+
+      try {
+        const [events, classAssignments] = await Promise.all([
+          api(`/classes/${classId}/schedule`),
+          api(`/classes/${classId}/assignments`)
+        ]);
+        renderScheduleEvents(classId, events);
+        setSelectOptions(
+          scheduleAssignmentSelect,
+          classAssignments,
+          (assignment) => assignment.title,
+          "Chọn bài tập"
+        );
+        const deadlines = classAssignments.map((assignment) => {
+          const details = assignmentRecords.get(String(assignment.id));
+          return {
+            title: assignment.title,
+            dueAt: details?.dueAt,
+            latePenaltyPerDay: details?.latePenaltyPerDay ?? 0,
+            allowLate: details?.allowLate !== false
+          };
+        });
+        renderManagementList(
+          "class-deadlines",
+          deadlines,
+          (assignment) => assignment.dueAt
+            ? `${assignment.title} · ${new Date(assignment.dueAt).toLocaleString("vi-VN")} · trừ ${assignment.latePenaltyPerDay} điểm/ngày`
+            : `${assignment.title} · chưa đặt hạn`
+        );
+        loadSelectedDeadline();
+      } catch (error) {
+        setScheduleMessage(`Không tải được lịch lớp: ${error.message}`, "error");
       }
     }
 
@@ -933,6 +1145,65 @@
     });
 
     classSelect.addEventListener("change", loadClassDetails);
+    scheduleClassSelect.addEventListener("change", () => {
+      if (editingScheduleEventId !== null) {
+        document.getElementById("schedule-event-form").reset();
+        setScheduleFormEditing(null);
+      }
+      loadScheduleDetails();
+    });
+    scheduleAssignmentSelect.addEventListener("change", loadSelectedDeadline);
+
+    document.getElementById("schedule-event-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        const startsAt = new Date(document.getElementById("schedule-start").value);
+        const endsAt = new Date(document.getElementById("schedule-end").value);
+        const payload = {
+          title: document.getElementById("schedule-title").value,
+          type: document.getElementById("schedule-type").value,
+          startsAt: startsAt.toISOString(),
+          endsAt: endsAt.toISOString(),
+          room: document.getElementById("schedule-room").value,
+          description: document.getElementById("schedule-description").value
+        };
+        if (editingScheduleEventId === null) {
+          await postJson(`/classes/${scheduleClassSelect.value}/schedule`, payload);
+        } else {
+          await api(`/classes/${scheduleClassSelect.value}/schedule/${editingScheduleEventId}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+        }
+        event.currentTarget.reset();
+        setScheduleFormEditing(null);
+        await loadScheduleDetails();
+        setScheduleMessage("Đã lưu sự kiện vào lịch lớp.", "success");
+      } catch (error) {
+        setScheduleMessage(`Không thêm được sự kiện: ${error.message}`, "error");
+      }
+    });
+
+    document.getElementById("save-deadline").addEventListener("click", async () => {
+      try {
+        const dueAt = new Date(document.getElementById("assignment-deadline").value);
+        await api(`/assignments/${scheduleAssignmentSelect.value}/deadline`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            dueAt: dueAt.toISOString(),
+            latePenaltyPerDay: Number(document.getElementById("late-penalty").value),
+            allowLate: document.getElementById("allow-late").value === "true"
+          })
+        });
+        await loadAssignments();
+        await loadScheduleDetails();
+        setScheduleMessage("Đã cập nhật hạn nộp và chính sách nộp trễ.", "success");
+      } catch (error) {
+        setScheduleMessage(`Không cập nhật được hạn nộp: ${error.message}`, "error");
+      }
+    });
 
     document.getElementById("enroll-student").addEventListener("click", async () => {
       try {
