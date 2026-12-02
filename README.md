@@ -63,6 +63,7 @@ POST /classes/{classId}/schedule
 PUT  /classes/{classId}/schedule/{eventId}
 DELETE /classes/{classId}/schedule/{eventId}
 PUT  /assignments/{assignmentId}/deadline
+GET  /audit-events?limit={1..500}
 ```
 
 Ví dụ gửi bài từ PowerShell:
@@ -85,6 +86,8 @@ Tab `Lớp học` cho phép tạo môn học, lớp, giảng viên, đăng ký s
 Tab `Lịch học` cho phép tạo, sửa và gỡ lịch học/lịch kiểm tra, đặt hạn nộp cho bài tập và cấu hình có chấp nhận bài trễ hay không. Nếu cho phép nộp trễ, mỗi khoảng 24 giờ bắt đầu sau hạn sẽ trừ số điểm đã cấu hình; điểm cuối không thấp hơn 0. Bài nộp lưu ảnh chụp hạn và chính sách tại thời điểm nộp để việc sửa hạn sau này không thay đổi kết quả lịch sử.
 
 Thời gian API được truyền theo ISO-8601; giao diện chuyển thời gian nhập từ múi giờ trình duyệt sang UTC. Hiện tại hệ thống chưa có đăng nhập/phân quyền, nên các API quản lý lớp và lịch chỉ phù hợp môi trường demo nội bộ.
+
+Tab `Nhật ký` và API `GET /audit-events` hiển thị tối đa 500 thao tác gần nhất, gồm thay đổi môn/lớp/giảng viên/danh sách lớp/bài tập, lịch/hạn nộp và tiến trình chấm. Các bản ghi được lưu cùng transaction nghiệp vụ; thao tác worker được ghi nhận với tác nhân `system`. Do chưa có xác thực, thao tác HTTP hiện được ghi nhận là `unauthenticated`, không phải danh tính người dùng đã xác minh.
 
 ## Chạy kiểm thử
 

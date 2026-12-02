@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 
 @Service
 @Transactional
@@ -20,6 +21,7 @@ public class AcademicManagementService {
     private final ClassEnrollmentRepository enrollments;
     private final TeachingAssignmentRepository teachingAssignments;
     private final AssignmentRepository assignments;
+    private final AuditService auditService;
 
     public AcademicManagementService(CourseRepository courses,
                                      AcademicClassRepository classes,
@@ -27,7 +29,8 @@ public class AcademicManagementService {
                                      StudentRepository students,
                                      ClassEnrollmentRepository enrollments,
                                      TeachingAssignmentRepository teachingAssignments,
-                                     AssignmentRepository assignments) {
+                                     AssignmentRepository assignments,
+                                     AuditService auditService) {
         this.courses = courses;
         this.classes = classes;
         this.teachers = teachers;
@@ -35,6 +38,7 @@ public class AcademicManagementService {
         this.enrollments = enrollments;
         this.teachingAssignments = teachingAssignments;
         this.assignments = assignments;
+        this.auditService = auditService;
     }
 
     @Transactional(readOnly = true)
@@ -47,7 +51,12 @@ public class AcademicManagementService {
         if (courses.existsByCodeIgnoreCase(code)) {
             throw conflict("Course code already exists: " + code);
         }
-        return toCourseResponse(courses.save(new Course(code, request.name().trim(), clean(request.description()))));
+        Course course = courses.save(new Course(code, request.name().trim(), clean(request.description())));
+        auditService.record("COURSE_CREATED", "Course", course.getId(), Map.of(
+                "code", course.getCode(),
+                "name", course.getName()
+        ));
+        return toCourseResponse(course);
     }
 
     @Transactional(readOnly = true)
@@ -71,7 +80,14 @@ public class AcademicManagementService {
                 request.term().trim(),
                 request.academicYear().trim()
         );
-        return toClassResponse(classes.save(academicClass));
+        academicClass = classes.save(academicClass);
+        auditService.record("CLASS_CREATED", "AcademicClass", academicClass.getId(), Map.of(
+                "courseId", course.getId(),
+                "classCode", academicClass.getClassCode(),
+                "term", academicClass.getTerm(),
+                "academicYear", academicClass.getAcademicYear()
+        ));
+        return toClassResponse(academicClass);
     }
 
     @Transactional(readOnly = true)
@@ -84,7 +100,11 @@ public class AcademicManagementService {
         if (teachers.existsByEmailIgnoreCase(email)) {
             throw conflict("Teacher email already exists: " + email);
         }
-        return toTeacherResponse(teachers.save(new Teacher(request.fullName().trim(), email)));
+        Teacher teacher = teachers.save(new Teacher(request.fullName().trim(), email));
+        auditService.record("TEACHER_CREATED", "Teacher", teacher.getId(), Map.of(
+                "email", teacher.getEmail()
+        ));
+        return toTeacherResponse(teacher);
     }
 
     @Transactional(readOnly = true)
@@ -113,6 +133,10 @@ public class AcademicManagementService {
                 })
                 .orElseGet(() -> new ClassEnrollment(academicClass, student));
         enrollment = enrollments.save(enrollment);
+        auditService.record("STUDENT_ENROLLED", "ClassEnrollment", enrollment.getId(), Map.of(
+                "classId", academicClass.getId(),
+                "studentId", student.getId()
+        ));
         return new AcademicDtos.RosterStudentResponse(student.getId(), student.getName(), enrollment.getEnrolledAt());
     }
 
@@ -123,6 +147,10 @@ public class AcademicManagementService {
             throw conflict("Student is not currently enrolled in this class.");
         }
         enrollment.deactivate();
+        auditService.record("STUDENT_REMOVED_FROM_CLASS", "ClassEnrollment", enrollment.getId(), Map.of(
+                "classId", classId,
+                "studentId", studentId
+        ));
     }
 
     @Transactional(readOnly = true)
@@ -140,15 +168,23 @@ public class AcademicManagementService {
         if (teachingAssignments.findByAcademicClass_IdAndTeacher_Id(classId, teacherId).isPresent()) {
             throw conflict("Teacher is already assigned to this class.");
         }
-        return toTeachingAssignmentResponse(
-                teachingAssignments.save(new TeachingAssignment(academicClass, teacher))
-        );
+        TeachingAssignment assignment = teachingAssignments.save(new TeachingAssignment(academicClass, teacher));
+        auditService.record("TEACHER_ASSIGNED_TO_CLASS", "TeachingAssignment", assignment.getId(), Map.of(
+                "classId", classId,
+                "teacherId", teacherId
+        ));
+        return toTeachingAssignmentResponse(assignment);
     }
 
     public void removeTeacher(Long classId, Long teacherId) {
         TeachingAssignment assignment = teachingAssignments.findByAcademicClass_IdAndTeacher_Id(classId, teacherId)
                 .orElseThrow(() -> notFound("Teacher assignment not found."));
+        Long assignmentId = assignment.getId();
         teachingAssignments.delete(assignment);
+        auditService.record("TEACHER_REMOVED_FROM_CLASS", "TeachingAssignment", assignmentId, Map.of(
+                "classId", classId,
+                "teacherId", teacherId
+        ));
     }
 
     @Transactional(readOnly = true)
@@ -182,6 +218,10 @@ public class AcademicManagementService {
             throw conflict("Assignment already belongs to another class.");
         }
         assignment.assignToClass(academicClass);
+        auditService.record("ASSIGNMENT_LINKED_TO_CLASS", "Assignment", assignmentId, Map.of(
+                "classId", classId,
+                "title", assignment.getTitle()
+        ));
         return new AcademicDtos.ClassAssignmentResponse(
                 assignment.getId(),
                 assignment.getTitle(),

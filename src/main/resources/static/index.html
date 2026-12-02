@@ -303,6 +303,7 @@
     <button class="tab-button" id="tab-submissions" type="button" role="tab" aria-selected="false" aria-controls="panel-submissions" data-tab="submissions" tabindex="-1">Bài đã nộp</button>
     <button class="tab-button" id="tab-academic" type="button" role="tab" aria-selected="false" aria-controls="panel-academic" data-tab="academic" tabindex="-1">Lớp học</button>
     <button class="tab-button" id="tab-schedule" type="button" role="tab" aria-selected="false" aria-controls="panel-schedule" data-tab="schedule" tabindex="-1">Lịch học</button>
+    <button class="tab-button" id="tab-audit" type="button" role="tab" aria-selected="false" aria-controls="panel-audit" data-tab="audit" tabindex="-1">Nhật ký</button>
   </nav>
 
   <main>
@@ -572,6 +573,23 @@
       </div>
       <p class="management-message" id="schedule-message" role="status" aria-live="polite"></p>
     </section>
+
+    <section class="panel" id="panel-audit" role="tabpanel" aria-labelledby="tab-audit" hidden>
+      <div class="panel-heading">
+        <h2>Nhật ký thao tác</h2>
+        <p class="muted">Lưu các thay đổi môn học, lớp, roster, lịch, deadline và quá trình chấm.</p>
+        <p class="error">Ứng dụng hiện chưa có đăng nhập; tác nhân HTTP sẽ hiện là “chưa xác thực”. Không dùng màn hình này để quản lý dữ liệu nhạy cảm trên mạng công khai.</p>
+      </div>
+      <div class="management-controls">
+        <div>
+          <label for="audit-search">Tìm trong nhật ký</label>
+          <input id="audit-search" type="search" placeholder="Tên thao tác, đối tượng hoặc tác nhân">
+        </div>
+        <button class="small-button" id="refresh-audit" type="button">Tải lại nhật ký</button>
+      </div>
+      <p class="management-message" id="audit-message" role="status"></p>
+      <div class="card-grid" id="audit-events"></div>
+    </section>
   </main>
 
   <script>
@@ -597,6 +615,7 @@
     const assignmentNames = new Map();
     const assignmentRecords = new Map();
     let cachedStudents = [];
+    let cachedAuditEvents = [];
     let notificationSocket;
     let notificationReconnectTimer;
     let editingScheduleEventId = null;
@@ -1087,6 +1106,54 @@
       }
     }
 
+    function renderAuditEvents(events) {
+      const list = document.getElementById("audit-events");
+      const query = document.getElementById("audit-search").value.trim().toLocaleLowerCase("vi");
+      const filtered = events.filter((event) =>
+        [event.actor, event.action, event.entityType, event.entityId, event.details]
+          .join(" ")
+          .toLocaleLowerCase("vi")
+          .includes(query)
+      );
+      list.replaceChildren();
+      if (filtered.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "muted empty-state";
+        empty.textContent = query ? "Không có thao tác khớp bộ lọc." : "Chưa có thao tác được ghi nhận.";
+        list.append(empty);
+        return;
+      }
+
+      filtered.forEach((event) => {
+        const card = document.createElement("article");
+        card.className = "submission-card";
+        const heading = document.createElement("h3");
+        heading.textContent = `${event.action} · ${event.entityType} #${event.entityId}`;
+        const metadata = document.createElement("p");
+        metadata.className = "muted";
+        metadata.textContent =
+          `${event.actor} · ${new Date(event.occurredAt).toLocaleString("vi-VN")}`;
+        const details = document.createElement("pre");
+        details.className = "submission-content";
+        details.textContent = event.details;
+        card.append(heading, metadata, details);
+        list.append(card);
+      });
+    }
+
+    async function loadAuditEvents() {
+      const status = document.getElementById("audit-message");
+      status.className = "management-message";
+      try {
+        cachedAuditEvents = await api("/audit-events?limit=200");
+        renderAuditEvents(cachedAuditEvents);
+        status.textContent = `Đang hiển thị tối đa ${cachedAuditEvents.length} sự kiện gần nhất.`;
+      } catch (error) {
+        status.className = "management-message error";
+        status.textContent = `Không tải được nhật ký: ${error.message}`;
+      }
+    }
+
     async function postJson(url, body) {
       return api(url, {
         method: "POST",
@@ -1240,6 +1307,11 @@
       }
     });
 
+    document.getElementById("audit-search").addEventListener("input", () => {
+      renderAuditEvents(cachedAuditEvents);
+    });
+    document.getElementById("refresh-audit").addEventListener("click", loadAuditEvents);
+
     async function refreshStudentSummary() {
       try {
         renderStudents(await api("/students"));
@@ -1392,7 +1464,7 @@
       }
     });
 
-    loadAssignments().then(loadStudents).then(loadAcademicData);
+    loadAssignments().then(loadStudents).then(loadAcademicData).then(loadAuditEvents);
   </script>
 </body>
 </html>
