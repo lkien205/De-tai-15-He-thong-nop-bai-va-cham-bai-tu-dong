@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hệ thống nộp bài và chấm bài</title>
+  <style>
+    :root {
+      font-family: Arial, Helvetica, sans-serif;
+      color: #000;
+      background: #c0c0c0;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #c0c0c0; }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      width: min(960px, calc(100% - 24px));
+      margin: 12px auto 0;
+      padding: 14px 18px;
+      border: 2px outset #fff;
+      color: #fff;
+      background: #000080;
+    }
+
+    header h1 { margin: 0; font-size: 23px; }
+
+    .theme-toggle {
+      flex: 0 0 auto;
+      padding: 7px 10px;
+      border: 2px outset #fff;
+      border-radius: 0;
+      color: #000;
+      background: #c0c0c0;
+      cursor: pointer;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .theme-toggle:hover { background: #dedede; }
+    .theme-toggle:active { border-style: inset; }
+
+    .tabs {
+      display: flex;
+      gap: 3px;
+      width: min(960px, calc(100% - 24px));
+      margin: 12px auto 0;
+      overflow-x: auto;
+      border-bottom: 2px solid #808080;
+    }
+
+    .tab-button {
+      flex: 0 0 auto;
+      width: auto;
+      margin: 0 0 -2px;
+      padding: 8px 12px;
+      border: 2px outset #fff;
+      border-bottom: 0;
+      border-radius: 0;
+      color: #000;
+      background: #c0c0c0;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 600;
+    }
+
+    .tab-button:hover { background: #dedede; }
+    .tab-button[aria-selected="true"] {
+      border-style: inset;
+      color: #fff;
+      background: #000080;
+    }
+
+    main {
+      width: min(960px, calc(100% - 24px));
+      margin: 12px auto 30px;
+    }
+
+    .panel {
+      padding: 18px;
+      border: 2px inset #fff;
+      border-radius: 0;
+      background: #f4f4f4;
+      box-shadow: none;
+    }
+
+    .panel[hidden] { display: none; }
+    .panel-heading { margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid #808080; }
+    h2 { margin: 0 0 6px; font-size: 20px; }
+    h3 { margin: 0 0 8px; font-size: 16px; }
+    p { line-height: 1.55; }
+    .muted { color: #444; font-size: 14px; }
+    .panel-heading p { margin: 0; }
+
+    .stats-grid, .card-grid, .workflow-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat-card, .info-card, .assignment-card, .student-card, .submission-card {
+      padding: 13px;
+      border: 1px solid #808080;
+      border-radius: 0;
+      background: #fff;
+    }
+
+    .stat-label { margin: 0; color: #444; font-size: 13px; }
+    .stat-value { margin: 5px 0 0; color: #000080; font-size: 26px; font-weight: 700; }
+    .workflow-grid { margin-top: 18px; }
+    .info-card p, .assignment-card p, .student-card p { margin: 0; }
+    .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .assignment-card, .student-card, .submission-card { display: flex; flex-direction: column; gap: 10px; }
+    .assignment-card .muted, .student-card .muted { flex: 1; }
+
+    label { display: block; margin: 15px 0 6px; font-size: 14px; font-weight: 600; }
+    select, textarea, .primary-button, .small-button {
+      border: 2px solid #808080;
+      border-radius: 0;
+      font: inherit;
+    }
+
+    select, textarea { width: 100%; padding: 8px; background: #fff; }
+    textarea { min-height: 150px; resize: vertical; }
+
+    .primary-button, .small-button {
+      width: auto;
+      padding: 8px 12px;
+      border-style: outset;
+      color: #000;
+      background: #c0c0c0;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .primary-button { margin-top: 14px; }
+    .small-button { align-self: flex-start; padding: 7px 10px; font-size: 13px; }
+    .primary-button:hover, .small-button:hover { background: #dedede; }
+    .primary-button:active, .small-button:active { border-style: inset; }
+    .primary-button:disabled { opacity: 0.65; cursor: wait; }
+    .filter-row { max-width: 380px; }
+    .status { margin: 0; font-size: 14px; font-weight: 700; }
+    .status-submitted, .status-grading { color: #804000; }
+    .status-graded { color: #006000; }
+    .status-failed, .error { color: #a00000; }
+    .success { color: #006000; }
+    #message { min-height: 22px; margin: 12px 0 0; font-size: 14px; }
+    #notification-status { margin: 12px 0; }
+    .score { margin: 0; color: #000080; font-size: 19px; font-weight: 700; }
+    .submission-content { margin: 0; overflow-wrap: anywhere; }
+    .empty-state { padding: 20px 0; }
+    .dashboard-section { margin-top: 20px; }
+    .table-wrap { overflow-x: auto; }
+    .student-count-table { width: 100%; border-collapse: collapse; text-align: left; }
+    .student-count-table th, .student-count-table td {
+      padding: 9px;
+      border: 1px solid #808080;
+      white-space: nowrap;
+    }
+    .student-count-table th { color: #fff; background: #000080; font-size: 13px; font-weight: 600; }
+    .count-pill {
+      display: inline-block;
+      min-width: 32px;
+      padding: 3px 8px;
+      border: 1px solid #808080;
+      border-radius: 0;
+      color: #000;
+      background: #e5e5e5;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    body[data-theme="modern"] {
+      color: #0f172a;
+      background: #f1f5f9;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    body[data-theme="modern"] header {
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      color: #0f172a;
+      background: #fff;
+      box-shadow: 0 4px 14px #0f172a14;
+    }
+
+    body[data-theme="modern"] .theme-toggle,
+    body[data-theme="modern"] .primary-button,
+    body[data-theme="modern"] .small-button {
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      color: #1d4ed8;
+      background: #eff6ff;
+    }
+
+    body[data-theme="modern"] .theme-toggle:hover,
+    body[data-theme="modern"] .primary-button:hover,
+    body[data-theme="modern"] .small-button:hover {
+      background: #dbeafe;
+    }
+
+    body[data-theme="modern"] .tabs { gap: 6px; border-bottom: 1px solid #cbd5e1; }
+    body[data-theme="modern"] .tab-button {
+      margin-bottom: 0;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px 8px 0 0;
+      color: #334155;
+      background: #e2e8f0;
+    }
+    body[data-theme="modern"] .tab-button:hover { background: #f8fafc; }
+    body[data-theme="modern"] .tab-button[aria-selected="true"] {
+      border-color: #2563eb;
+      color: #fff;
+      background: #2563eb;
+    }
+
+    body[data-theme="modern"] .panel {
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 6px 20px #0f172a0d;
+    }
+
+    body[data-theme="modern"] .stat-card,
+    body[data-theme="modern"] .info-card,
+    body[data-theme="modern"] .assignment-card,
+    body[data-theme="modern"] .student-card,
+    body[data-theme="modern"] .submission-card {
+      border-color: #e2e8f0;
+      border-radius: 10px;
+      background: #fff;
+    }
+
+    body[data-theme="modern"] .stat-value,
+    body[data-theme="modern"] .score { color: #2563eb; }
+    body[data-theme="modern"] .muted,
+    body[data-theme="modern"] .stat-label { color: #64748b; }
+    body[data-theme="modern"] select,
+    body[data-theme="modern"] textarea {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      color: #0f172a;
+    }
+    body[data-theme="modern"] .student-count-table th {
+      background: #1e293b;
+    }
+    body[data-theme="modern"] .student-count-table th,
+    body[data-theme="modern"] .student-count-table td {
+      border-color: #e2e8f0;
+    }
+    body[data-theme="modern"] .count-pill {
+      border-color: #bfdbfe;
+      border-radius: 6px;
+      color: #1d4ed8;
+      background: #eff6ff;
+    }
+
+    @media (max-width: 680px) {
+      .stats-grid, .workflow-grid, .card-grid { grid-template-columns: 1fr; }
+      .panel { padding: 14px; }
+      header { align-items: flex-start; }
+      header h1 { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Hệ thống nộp bài và chấm bài tự động</h1>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Giao diện: Cổ điển</button>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Các chức năng">
+    <button class="tab-button" id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="panel-overview" data-tab="overview">Tổng quan</button>
+    <button class="tab-button" id="tab-assignments" type="button" role="tab" aria-selected="false" aria-controls="panel-assignments" data-tab="assignments" tabindex="-1">Bài tập mẫu</button>
+    <button class="tab-button" id="tab-students" type="button" role="tab" aria-selected="false" aria-controls="panel-students" data-tab="students" tabindex="-1">Sinh viên</button>
+    <button class="tab-button" id="tab-submit" type="button" role="tab" aria-selected="false" aria-controls="panel-submit" data-tab="submit" tabindex="-1">Nộp bài</button>
+    <button class="tab-button" id="tab-submissions" type="button" role="tab" aria-selected="false" aria-controls="panel-submissions" data-tab="submissions" tabindex="-1">Bài đã nộp</button>
+  </nav>
+
+  <main>
+    <section class="panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+      <div class="panel-heading">
+        <h2>Dashboard</h2>
+      </div>
+      <div class="stats-grid">
+        <article class="stat-card">
+          <p class="stat-label">Bài tập</p>
+          <p class="stat-value" id="assignment-count">—</p>
+        </article>
+        <article class="stat-card">
+          <p class="stat-label">Sinh viên mẫu</p>
+          <p class="stat-value" id="student-count">—</p>
+        </article>
+        <article class="stat-card">
+          <p class="stat-label">Tổng bài đã nộp</p>
+          <p class="stat-value" id="submission-count">—</p>
+        </article>
+      </div>
+      <div class="dashboard-section">
+        <h3>Số bài đã nộp của từng sinh viên</h3>
+        <p id="dashboard-message" class="muted" role="status"></p>
+        <div class="table-wrap">
+          <table class="student-count-table">
+            <thead>
+              <tr><th>Mã sinh viên</th><th>Sinh viên</th><th>Số bài đã nộp</th><th></th></tr>
+            </thead>
+            <tbody id="student-count-rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="workflow-grid">
+        <article class="info-card">
+          <h3>1. Chọn bài và sinh viên</h3>
+          <p class="muted">Xem danh sách đề mẫu hoặc chọn một trong các sinh viên demo.</p>
+        </article>
+        <article class="info-card">
+          <h3>2. Nộp bài</h3>
+          <p class="muted">Bài được lưu với trạng thái SUBMITTED rồi gửi vào RabbitMQ.</p>
+        </article>
+        <article class="info-card">
+          <h3>3. Nhận kết quả</h3>
+          <p class="muted">Worker chấm bài; Notification Service gửi điểm về trình duyệt.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-assignments" role="tabpanel" aria-labelledby="tab-assignments" hidden>
+      <div class="panel-heading">
+        <h2>Danh sách bài tập mẫu</h2>
+        <p class="muted">Chọn “Nộp bài này” để chuyển nhanh tới biểu mẫu nộp bài.</p>
+      </div>
+      <div id="assignments" class="card-grid">
+        <p class="muted">Đang tải bài tập...</p>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-students" role="tabpanel" aria-labelledby="tab-students" hidden>
+      <div class="panel-heading">
+        <h2>Sinh viên mẫu</h2>
+        <p class="muted">Chọn sinh viên để xem lịch sử nộp bài của bạn ấy.</p>
+      </div>
+      <div id="students" class="card-grid">
+        <p class="muted">Đang tải danh sách sinh viên...</p>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-submit" role="tabpanel" aria-labelledby="tab-submit" hidden>
+      <div class="panel-heading">
+        <h2>Nộp bài</h2>
+        <p class="muted">Nội dung được chấm tự động giả lập theo độ dài và từ khóa.</p>
+      </div>
+      <form id="submission-form">
+        <label for="assignment">Bài tập</label>
+        <select id="assignment" required></select>
+
+        <label for="student">Sinh viên</label>
+        <select id="student" required></select>
+
+        <label for="content">Nội dung bài làm</label>
+        <textarea id="content" required minlength="1" placeholder="Ví dụ: Explain the algorithm, describe test cases, and provide the result."></textarea>
+        <p class="muted">Gợi ý: trình bày thuật toán, giải thích, ví dụ, kết quả và test để minh họa bài làm đầy đủ hơn.</p>
+
+        <button class="primary-button" id="submit-button" type="submit">Gửi bài chấm</button>
+        <p id="message" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="panel" id="panel-submissions" role="tabpanel" aria-labelledby="tab-submissions" hidden>
+      <div class="panel-heading">
+        <h2>Lịch sử bài nộp</h2>
+        <p class="muted">Trạng thái và điểm được cập nhật khi có kết quả chấm.</p>
+      </div>
+      <div class="filter-row">
+        <label for="history-student">Lọc theo sinh viên</label>
+        <select id="history-student" required></select>
+      </div>
+      <p id="notification-status" class="muted" role="status">Đang kết nối kênh thông báo...</p>
+      <div id="submissions" class="card-grid">
+        <p class="muted">Đang tải bài nộp...</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const assignmentSelect = document.getElementById("assignment");
+    const assignmentList = document.getElementById("assignments");
+    const studentSelect = document.getElementById("student");
+    const historyStudent = document.getElementById("history-student");
+    const studentsList = document.getElementById("students");
+    const submissionsList = document.getElementById("submissions");
+    const message = document.getElementById("message");
+    const submitButton = document.getElementById("submit-button");
+    const notificationStatus = document.getElementById("notification-status");
+    const themeToggle = document.getElementById("theme-toggle");
+    const tabButtons = Array.from(document.querySelectorAll('[role="tab"]'));
+    const panels = new Map(
+      Array.from(document.querySelectorAll('[role="tabpanel"]'))
+        .map((panel) => [panel.id, panel])
+    );
+    const assignmentNames = new Map();
+    let notificationSocket;
+    let notificationReconnectTimer;
+
+    function applyTheme(theme) {
+      const isModern = theme === "modern";
+      document.body.dataset.theme = isModern ? "modern" : "retro";
+      themeToggle.setAttribute("aria-pressed", String(isModern));
+      themeToggle.textContent = `Giao diện: ${isModern ? "Hiện đại" : "Cổ điển"}`;
+      themeToggle.setAttribute(
+        "aria-label",
+        `Chuyển đổi giao diện; hiện tại ${isModern ? "Hiện đại" : "Cổ điển"}`
+      );
+    }
+
+    applyTheme(localStorage.getItem("grading-ui-theme") === "modern" ? "modern" : "retro");
+    themeToggle.addEventListener("click", () => {
+      const nextTheme = document.body.dataset.theme === "modern" ? "retro" : "modern";
+      localStorage.setItem("grading-ui-theme", nextTheme);
+      applyTheme(nextTheme);
+    });
+
+    async function api(url, options) {
+      const response = await fetch(url, options);
+      if (!response.ok) {
+        const detail = await response.text();
+        throw new Error(detail || `Yêu cầu thất bại (${response.status})`);
+      }
+      return response.json();
+    }
+
+    function activateTab(name, focus = false) {
+      const selectedButton = tabButtons.find((button) => button.dataset.tab === name);
+      if (!selectedButton) return;
+
+      tabButtons.forEach((button) => {
+        const selected = button === selectedButton;
+        button.setAttribute("aria-selected", String(selected));
+        button.tabIndex = selected ? 0 : -1;
+        panels.get(button.getAttribute("aria-controls")).hidden = !selected;
+      });
+
+      if (focus) selectedButton.focus();
+    }
+
+    tabButtons.forEach((button, index) => {
+      button.addEventListener("click", () => activateTab(button.dataset.tab));
+      button.addEventListener("keydown", (event) => {
+        let nextIndex = index;
+        if (event.key === "ArrowRight") nextIndex = (index + 1) % tabButtons.length;
+        else if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabButtons.length) % tabButtons.length;
+        else if (event.key === "Home") nextIndex = 0;
+        else if (event.key === "End") nextIndex = tabButtons.length - 1;
+        else return;
+
+        event.preventDefault();
+        activateTab(tabButtons[nextIndex].dataset.tab, true);
+      });
+    });
+
+    function createOption(select, value, label) {
+      select.add(new Option(label, value));
+    }
+
+    function showStudentSubmissions(studentId) {
+      historyStudent.value = String(studentId);
+      studentSelect.value = String(studentId);
+      loadSubmissions();
+      connectNotifications(studentId);
+      activateTab("submissions");
+    }
+
+    async function loadAssignments() {
+      try {
+        const assignments = await api("/assignments");
+        assignmentNames.clear();
+        assignmentList.replaceChildren();
+        assignmentSelect.replaceChildren();
+        document.getElementById("assignment-count").textContent = assignments.length;
+
+        if (assignments.length === 0) {
+          assignmentList.textContent = "Chưa có bài tập mẫu.";
+          assignmentList.className = "muted empty-state";
+          createOption(assignmentSelect, "", "Chưa có bài tập");
+          return;
+        }
+
+        assignmentList.className = "card-grid";
+        assignments.forEach((assignment) => {
+          assignmentNames.set(assignment.id, assignment.title);
+          const card = document.createElement("article");
+          card.className = "assignment-card";
+          const title = document.createElement("h3");
+          title.textContent = assignment.title;
+          const description = document.createElement("p");
+          description.className = "muted";
+          description.textContent = assignment.description;
+          const action = document.createElement("button");
+          action.className = "small-button";
+          action.type = "button";
+          action.textContent = "Nộp bài này";
+          action.addEventListener("click", () => {
+            assignmentSelect.value = String(assignment.id);
+            activateTab("submit");
+          });
+          card.append(title, description, action);
+          assignmentList.append(card);
+          createOption(assignmentSelect, assignment.id, assignment.title);
+        });
+      } catch (error) {
+        assignmentList.className = "error";
+        assignmentList.textContent = `Không tải được bài tập: ${error.message}`;
+      }
+    }
+
+    function renderStudents(students) {
+      const previousStudentId = studentSelect.value;
+      const previousHistoryStudentId = historyStudent.value;
+      studentsList.replaceChildren();
+      studentSelect.replaceChildren();
+      historyStudent.replaceChildren();
+      document.getElementById("student-count-rows").replaceChildren();
+      document.getElementById("student-count").textContent = students.length;
+      document.getElementById("submission-count").textContent =
+        students.reduce((total, student) => total + student.submissionCount, 0);
+
+      if (students.length === 0) {
+        studentsList.textContent = "Chưa có sinh viên mẫu.";
+        studentsList.className = "muted empty-state";
+        return;
+      }
+
+      studentsList.className = "card-grid";
+      students.forEach((student) => {
+        const optionLabel = `${student.name} (ID: ${student.id})`;
+        createOption(studentSelect, student.id, optionLabel);
+        createOption(historyStudent, student.id, optionLabel);
+
+        const card = document.createElement("article");
+        card.className = "student-card";
+        const name = document.createElement("h3");
+        name.textContent = student.name;
+        const id = document.createElement("p");
+        id.className = "muted";
+        id.textContent = `Mã sinh viên: ${student.id} · ${student.submissionCount} bài đã nộp`;
+        const action = document.createElement("button");
+        action.className = "small-button";
+        action.type = "button";
+        action.textContent = "Xem bài đã nộp";
+        action.addEventListener("click", () => showStudentSubmissions(student.id));
+        card.append(name, id, action);
+        studentsList.append(card);
+
+        const row = document.createElement("tr");
+        const studentIdCell = document.createElement("td");
+        studentIdCell.textContent = student.id;
+        const nameCell = document.createElement("td");
+        nameCell.textContent = student.name;
+        const countCell = document.createElement("td");
+        const count = document.createElement("span");
+        count.className = "count-pill";
+        count.textContent = student.submissionCount;
+        countCell.append(count);
+        const actionCell = document.createElement("td");
+        const viewButton = document.createElement("button");
+        viewButton.className = "small-button";
+        viewButton.type = "button";
+        viewButton.textContent = "Xem bài";
+        viewButton.addEventListener("click", () => showStudentSubmissions(student.id));
+        actionCell.append(viewButton);
+        row.append(studentIdCell, nameCell, countCell, actionCell);
+        document.getElementById("student-count-rows").append(row);
+      });
+
+      const studentIds = students.map((student) => String(student.id));
+      studentSelect.value = studentIds.includes(previousStudentId) ? previousStudentId : studentIds[0];
+      historyStudent.value = studentIds.includes(previousHistoryStudentId)
+        ? previousHistoryStudentId
+        : studentIds[0];
+    }
+
+    async function loadStudents() {
+      try {
+        const students = await api("/students");
+        renderStudents(students);
+        await loadSubmissions();
+        connectNotifications(historyStudent.value);
+      } catch (error) {
+        studentsList.className = "error";
+        studentsList.textContent = `Không tải được sinh viên: ${error.message}`;
+      }
+    }
+
+    async function refreshStudentSummary() {
+      try {
+        renderStudents(await api("/students"));
+      } catch (error) {
+        const dashboardMessage = document.getElementById("dashboard-message");
+        dashboardMessage.className = "error";
+        dashboardMessage.textContent = `Không cập nhật được thống kê sinh viên: ${error.message}`;
+      }
+    }
+
+    async function loadSubmissions() {
+      submissionsList.className = "card-grid";
+      try {
+        const submissions = await api(`/students/${historyStudent.value}/submissions`);
+        submissionsList.replaceChildren();
+
+        if (submissions.length === 0) {
+          submissionsList.className = "muted empty-state";
+          submissionsList.textContent = "Sinh viên này chưa có bài nộp.";
+          return;
+        }
+
+        submissions.forEach((submission) => {
+          const card = document.createElement("article");
+          card.className = "submission-card";
+          const title = document.createElement("h3");
+          title.textContent = assignmentNames.has(submission.assignmentId)
+            ? assignmentNames.get(submission.assignmentId)
+            : `Bài nộp #${submission.id}`;
+          const status = document.createElement("p");
+          status.className = `status status-${submission.status.toLowerCase()}`;
+          status.textContent = `Bài nộp #${submission.id} · ${submission.status}`;
+          const content = document.createElement("p");
+          content.className = "muted submission-content";
+          content.textContent = submission.content;
+          const submittedAt = document.createElement("p");
+          submittedAt.className = "muted";
+          submittedAt.textContent = `Nộp lúc: ${new Date(submission.submittedAt).toLocaleString("vi-VN")}`;
+          card.append(title, status, content, submittedAt);
+
+          if (submission.score !== null) {
+            const score = document.createElement("p");
+            score.className = "score";
+            score.textContent = `Điểm: ${submission.score}/100`;
+            const feedback = document.createElement("p");
+            feedback.className = "muted";
+            feedback.textContent = submission.feedback || "";
+            card.append(score, feedback);
+          }
+          submissionsList.append(card);
+        });
+      } catch (error) {
+        submissionsList.className = "error";
+        submissionsList.textContent = `Không tải được bài nộp: ${error.message}`;
+      }
+    }
+
+    function connectNotifications(studentId) {
+      clearTimeout(notificationReconnectTimer);
+      if (notificationSocket) notificationSocket.close();
+
+      const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+      const socket = new WebSocket(`${protocol}//${location.hostname}:8081/ws`);
+      notificationSocket = socket;
+      notificationStatus.textContent = `Đang kết nối thông báo cho sinh viên ${studentId}...`;
+
+      socket.addEventListener("open", () => {
+        socket.send("CONNECT\naccept-version:1.2\nhost:grading-system\n\n\u0000");
+      });
+
+      socket.addEventListener("message", (event) => {
+        String(event.data).split("\u0000").filter(Boolean).forEach((frame) => {
+          const separator = frame.indexOf("\n\n");
+          if (separator < 0) return;
+          const command = frame.slice(0, separator).split("\n", 1)[0];
+          const body = frame.slice(separator + 2);
+
+          if (command === "CONNECTED") {
+            socket.send(`SUBSCRIBE\nid:student-${studentId}\ndestination:/topic/students/${studentId}\nack:auto\n\n\u0000`);
+            notificationStatus.textContent = `Đã kết nối thông báo cho sinh viên ${studentId}.`;
+          } else if (command === "MESSAGE") {
+            try {
+              const result = JSON.parse(body);
+              message.className = "success";
+              message.textContent = `Bài nộp #${result.submissionId} đã được chấm xong: ${result.score}/100.`;
+              if (String(result.studentId) === historyStudent.value) loadSubmissions();
+              refreshStudentSummary();
+            } catch (error) {
+              message.className = "error";
+              message.textContent = `Không đọc được thông báo kết quả: ${error.message}`;
+            }
+          } else if (command === "ERROR") {
+            notificationStatus.textContent = `Lỗi kênh thông báo: ${body}`;
+          }
+        });
+      });
+
+      socket.addEventListener("error", () => {
+        if (notificationSocket === socket) {
+          notificationStatus.textContent = "Không kết nối được Notification Service.";
+        }
+      });
+
+      socket.addEventListener("close", () => {
+        if (notificationSocket !== socket) return;
+        notificationStatus.textContent = "Mất kết nối thông báo, đang thử kết nối lại...";
+        notificationReconnectTimer = setTimeout(() => connectNotifications(studentId), 3000);
+      });
+    }
+
+    historyStudent.addEventListener("change", () => {
+      studentSelect.value = historyStudent.value;
+      loadSubmissions();
+      connectNotifications(historyStudent.value);
+    });
+
+    studentSelect.addEventListener("change", () => {
+      historyStudent.value = studentSelect.value;
+      loadSubmissions();
+      connectNotifications(studentSelect.value);
+    });
+
+    document.getElementById("submission-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      message.className = "";
+      message.textContent = "";
+      submitButton.disabled = true;
+
+      try {
+        const submission = await api(`/assignments/${assignmentSelect.value}/submissions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            studentId: Number(studentSelect.value),
+            content: document.getElementById("content").value
+          })
+        });
+        historyStudent.value = String(submission.studentId);
+        studentSelect.value = String(submission.studentId);
+        message.className = "success";
+        message.textContent = `Đã nhận bài nộp #${submission.id}. Đang chờ Worker chấm...`;
+        document.getElementById("content").value = "";
+        await loadSubmissions();
+        await refreshStudentSummary();
+      } catch (error) {
+        message.className = "error";
+        message.textContent = `Không gửi được bài: ${error.message}`;
+      } finally {
+        submitButton.disabled = false;
+      }
+    });
+
+    loadAssignments().then(loadStudents);
+  </script>
+</body>
+</html>
