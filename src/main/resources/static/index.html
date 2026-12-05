@@ -303,6 +303,8 @@
     <button class="tab-button" id="tab-submissions" type="button" role="tab" aria-selected="false" aria-controls="panel-submissions" data-tab="submissions" tabindex="-1">Bài đã nộp</button>
     <button class="tab-button" id="tab-academic" type="button" role="tab" aria-selected="false" aria-controls="panel-academic" data-tab="academic" tabindex="-1">Lớp học</button>
     <button class="tab-button" id="tab-schedule" type="button" role="tab" aria-selected="false" aria-controls="panel-schedule" data-tab="schedule" tabindex="-1">Lịch học</button>
+    <button class="tab-button" id="tab-reports" type="button" role="tab" aria-selected="false" aria-controls="panel-reports" data-tab="reports" tabindex="-1">Báo cáo</button>
+    <button class="tab-button" id="tab-question-bank" type="button" role="tab" aria-selected="false" aria-controls="panel-question-bank" data-tab="question-bank" tabindex="-1">Ngân hàng câu hỏi</button>
     <button class="tab-button" id="tab-audit" type="button" role="tab" aria-selected="false" aria-controls="panel-audit" data-tab="audit" tabindex="-1">Nhật ký</button>
   </nav>
 
@@ -590,6 +592,90 @@
       <p class="management-message" id="audit-message" role="status"></p>
       <div class="card-grid" id="audit-events"></div>
     </section>
+
+    <section class="panel" id="panel-reports" role="tabpanel" aria-labelledby="tab-reports" hidden>
+      <div class="panel-heading">
+        <h2>Dashboard giảng viên và quản trị</h2>
+        <p class="muted">Theo dõi tiến độ chấm, điểm trung bình và tỷ lệ nộp trễ; có thể lọc theo lớp và tải báo cáo CSV.</p>
+      </div>
+      <div class="management-controls">
+        <div>
+          <label for="report-class">Phạm vi lớp</label>
+          <select id="report-class"><option value="">Toàn hệ thống</option></select>
+        </div>
+        <button class="small-button" id="refresh-reports" type="button">Làm mới số liệu</button>
+        <button class="small-button" id="export-submissions" type="button">Tải CSV bài nộp</button>
+      </div>
+      <p class="management-message" id="report-message" role="status" aria-live="polite"></p>
+      <div class="stats-grid">
+        <article class="stat-card"><p class="stat-label">Tổng bài nộp</p><p class="stat-value" id="report-total">—</p></article>
+        <article class="stat-card"><p class="stat-label">Đã chấm</p><p class="stat-value" id="report-graded">—</p></article>
+        <article class="stat-card"><p class="stat-label">Đang chờ/chấm</p><p class="stat-value" id="report-pending">—</p></article>
+        <article class="stat-card"><p class="stat-label">Lỗi chấm</p><p class="stat-value" id="report-failed">—</p></article>
+        <article class="stat-card"><p class="stat-label">Nộp trễ</p><p class="stat-value" id="report-late">—</p></article>
+        <article class="stat-card"><p class="stat-label">Điểm trung bình</p><p class="stat-value" id="report-average">—</p></article>
+      </div>
+      <p class="muted" id="report-system-counts"></p>
+    </section>
+
+    <section class="panel" id="panel-question-bank" role="tabpanel" aria-labelledby="tab-question-bank" hidden>
+      <div class="panel-heading">
+        <h2>Ngân hàng câu hỏi và bộ đề</h2>
+        <p class="muted">Tạo câu hỏi tái sử dụng, sau đó sắp xếp chúng thành các bộ đề. Chức năng này quản lý nội dung đề, chưa tổ chức kỳ thi hoặc tự chấm đáp án.</p>
+      </div>
+      <div class="management-grid">
+        <form class="management-card" id="question-form">
+          <h3>Thêm câu hỏi</h3>
+          <label for="question-prompt">Nội dung câu hỏi</label>
+          <textarea id="question-prompt" required minlength="1"></textarea>
+          <label for="question-type">Loại câu hỏi</label>
+          <select id="question-type">
+            <option value="SHORT_ANSWER">Tự luận ngắn</option>
+            <option value="MULTIPLE_CHOICE">Trắc nghiệm</option>
+          </select>
+          <label for="question-options">Các lựa chọn (mỗi dòng một lựa chọn, chỉ dùng cho trắc nghiệm)</label>
+          <textarea id="question-options" placeholder="Lựa chọn A&#10;Lựa chọn B"></textarea>
+          <label for="question-answer">Đáp án tham khảo</label>
+          <textarea id="question-answer"></textarea>
+          <label for="question-points">Điểm mặc định</label>
+          <input id="question-points" type="number" min="1" max="100" value="10" required>
+          <button class="primary-button" type="submit">Lưu câu hỏi</button>
+        </form>
+        <form class="management-card" id="exam-form">
+          <h3>Tạo bộ đề</h3>
+          <label for="exam-title">Tên bộ đề</label>
+          <input id="exam-title" maxlength="160" required>
+          <label for="exam-description">Mô tả</label>
+          <textarea id="exam-description"></textarea>
+          <button class="primary-button" type="submit">Tạo bộ đề</button>
+        </form>
+        <article class="management-card">
+          <h3>Thêm câu hỏi vào bộ đề</h3>
+          <label for="exam-select">Bộ đề</label>
+          <select id="exam-select" required></select>
+          <label for="exam-question-select">Câu hỏi</label>
+          <select id="exam-question-select" required></select>
+          <label for="exam-question-points">Điểm trong bộ đề</label>
+          <input id="exam-question-points" type="number" min="1" max="100" value="10" required>
+          <button class="small-button" id="add-exam-question" type="button">Thêm câu hỏi</button>
+        </article>
+      </div>
+      <p class="management-message" id="question-bank-message" role="status" aria-live="polite"></p>
+      <div class="management-grid dashboard-section">
+        <article class="management-card">
+          <h3>Kho câu hỏi</h3>
+          <ul class="management-list" id="question-list"></ul>
+        </article>
+        <article class="management-card">
+          <h3>Bộ đề</h3>
+          <ul class="management-list" id="exam-list"></ul>
+        </article>
+        <article class="management-card">
+          <h3>Câu hỏi trong bộ đề</h3>
+          <ul class="management-list" id="exam-questions"></ul>
+        </article>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -607,6 +693,7 @@
     const classSelect = document.getElementById("management-class");
     const scheduleClassSelect = document.getElementById("schedule-class");
     const scheduleAssignmentSelect = document.getElementById("schedule-assignment");
+    const reportClassSelect = document.getElementById("report-class");
     const tabButtons = Array.from(document.querySelectorAll('[role="tab"]'));
     const panels = new Map(
       Array.from(document.querySelectorAll('[role="tabpanel"]'))
@@ -616,6 +703,7 @@
     const assignmentRecords = new Map();
     let cachedStudents = [];
     let cachedAuditEvents = [];
+    let cachedQuestions = [];
     let notificationSocket;
     let notificationReconnectTimer;
     let editingScheduleEventId = null;
@@ -893,6 +981,12 @@
           "Chọn lớp"
         );
         setSelectOptions(
+          reportClassSelect,
+          classes,
+          (academicClass) => `${academicClass.classCode} · ${academicClass.name}`,
+          "Toàn hệ thống"
+        );
+        setSelectOptions(
           document.getElementById("class-teacher"),
           teachers,
           (teacher) => `${teacher.fullName} · ${teacher.email}`,
@@ -1154,6 +1248,118 @@
       }
     }
 
+    async function loadReports() {
+      const status = document.getElementById("report-message");
+      status.className = "management-message";
+      try {
+        const classId = reportClassSelect.value;
+        const query = classId ? `?classId=${encodeURIComponent(classId)}` : "";
+        const report = await api(`/reports/dashboard${query}`);
+        document.getElementById("report-total").textContent = report.totalSubmissions;
+        document.getElementById("report-graded").textContent = report.gradedSubmissions;
+        document.getElementById("report-pending").textContent =
+          report.submittedSubmissions + report.gradingSubmissions;
+        document.getElementById("report-failed").textContent = report.failedSubmissions;
+        document.getElementById("report-late").textContent = report.lateSubmissions;
+        document.getElementById("report-average").textContent = Number(report.averageScore).toFixed(1);
+        document.getElementById("report-system-counts").textContent =
+          `Toàn hệ thống: ${report.totalStudents} sinh viên · ${report.totalAssignments} bài tập · ${report.totalClasses} lớp.`;
+        status.textContent = classId ? "Đã cập nhật số liệu của lớp." : "Đã cập nhật số liệu toàn hệ thống.";
+      } catch (error) {
+        status.className = "management-message error";
+        status.textContent = `Không tải được báo cáo: ${error.message}`;
+      }
+    }
+
+    function setQuestionBankMessage(text, kind = "") {
+      const status = document.getElementById("question-bank-message");
+      status.className = `management-message ${kind}`.trim();
+      status.textContent = text;
+    }
+
+    async function loadQuestionBank() {
+      try {
+        const [questions, exams] = await Promise.all([
+          api("/question-bank"),
+          api("/exam-templates")
+        ]);
+        cachedQuestions = questions;
+        setSelectOptions(
+          document.getElementById("exam-question-select"),
+          questions,
+          (question) => `${question.type} · ${question.prompt}`,
+          "Chọn câu hỏi"
+        );
+        setSelectOptions(
+          document.getElementById("exam-select"),
+          exams,
+          (exam) => `${exam.title} (${exam.questionCount} câu)`,
+          "Chọn bộ đề"
+        );
+        renderManagementList(
+          "question-list",
+          questions,
+          (question) => `${question.type} · ${question.prompt} · ${question.defaultPoints} điểm`,
+          async (question) => {
+            try {
+              await api(`/question-bank/${question.id}`, { method: "DELETE" });
+              await loadQuestionBank();
+              setQuestionBankMessage("Đã xóa câu hỏi khỏi ngân hàng.", "success");
+            } catch (error) {
+              setQuestionBankMessage(`Không xóa được câu hỏi: ${error.message}`, "error");
+            }
+          }
+        );
+        renderManagementList(
+          "exam-list",
+          exams,
+          (exam) => `${exam.title} · ${exam.questionCount} câu`,
+          async (exam) => {
+            try {
+              await api(`/exam-templates/${exam.id}`, { method: "DELETE" });
+              await loadQuestionBank();
+              setQuestionBankMessage("Đã xóa bộ đề.", "success");
+            } catch (error) {
+              setQuestionBankMessage(`Không xóa được bộ đề: ${error.message}`, "error");
+            }
+          }
+        );
+        await loadSelectedExam();
+      } catch (error) {
+        setQuestionBankMessage(`Không tải được ngân hàng câu hỏi: ${error.message}`, "error");
+      }
+    }
+
+    async function loadSelectedExam() {
+      const templateId = document.getElementById("exam-select").value;
+      if (!templateId) {
+        renderManagementList("exam-questions", [], () => "");
+        return;
+      }
+      try {
+        const exam = await api(`/exam-templates/${templateId}`);
+        renderManagementList(
+          "exam-questions",
+          exam.questions,
+          (question) =>
+            `${question.position}. ${question.prompt} · ${question.points} điểm · đáp án tham khảo: ${question.expectedAnswer || "chưa có"}`,
+          async (question) => {
+            try {
+              await api(`/exam-templates/${templateId}/questions/${question.questionId}`, {
+                method: "DELETE"
+              });
+              await loadQuestionBank();
+              setQuestionBankMessage("Đã gỡ câu hỏi khỏi bộ đề.", "success");
+            } catch (error) {
+              setQuestionBankMessage(`Không gỡ được câu hỏi: ${error.message}`, "error");
+            }
+          }
+        );
+      } catch (error) {
+        setQuestionBankMessage(`Không tải được bộ đề: ${error.message}`, "error");
+      }
+    }
+
     async function postJson(url, body) {
       return api(url, {
         method: "POST",
@@ -1311,6 +1517,77 @@
       renderAuditEvents(cachedAuditEvents);
     });
     document.getElementById("refresh-audit").addEventListener("click", loadAuditEvents);
+    document.getElementById("refresh-reports").addEventListener("click", loadReports);
+    reportClassSelect.addEventListener("change", loadReports);
+    document.getElementById("export-submissions").addEventListener("click", () => {
+      const classId = reportClassSelect.value;
+      const query = classId ? `?classId=${encodeURIComponent(classId)}` : "";
+      window.location.href = `/reports/submissions.csv${query}`;
+    });
+    document.getElementById("question-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const type = document.getElementById("question-type").value;
+      const options = document.getElementById("question-options").value
+        .split(/\r?\n/)
+        .map((option) => option.trim())
+        .filter(Boolean);
+      try {
+        await postJson("/question-bank", {
+          prompt: document.getElementById("question-prompt").value,
+          type,
+          options,
+          expectedAnswer: document.getElementById("question-answer").value,
+          defaultPoints: Number(document.getElementById("question-points").value)
+        });
+        event.currentTarget.reset();
+        await loadQuestionBank();
+        setQuestionBankMessage("Đã thêm câu hỏi vào ngân hàng.", "success");
+      } catch (error) {
+        setQuestionBankMessage(`Không thêm được câu hỏi: ${error.message}`, "error");
+      }
+    });
+    document.getElementById("exam-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        await postJson("/exam-templates", {
+          title: document.getElementById("exam-title").value,
+          description: document.getElementById("exam-description").value
+        });
+        event.currentTarget.reset();
+        await loadQuestionBank();
+        setQuestionBankMessage("Đã tạo bộ đề.", "success");
+      } catch (error) {
+        setQuestionBankMessage(`Không tạo được bộ đề: ${error.message}`, "error");
+      }
+    });
+    document.getElementById("add-exam-question").addEventListener("click", async () => {
+      const templateId = document.getElementById("exam-select").value;
+      const questionId = document.getElementById("exam-question-select").value;
+      if (!templateId || !questionId) {
+        setQuestionBankMessage("Hãy chọn bộ đề và câu hỏi trước khi thêm.", "error");
+        return;
+      }
+      try {
+        await postJson(`/exam-templates/${templateId}/questions`, {
+          questionId: Number(questionId),
+          points: Number(document.getElementById("exam-question-points").value)
+        });
+        await loadQuestionBank();
+        setQuestionBankMessage("Đã thêm câu hỏi vào bộ đề.", "success");
+      } catch (error) {
+        setQuestionBankMessage(`Không thêm được câu hỏi vào bộ đề: ${error.message}`, "error");
+      }
+    });
+    document.getElementById("exam-select").addEventListener("change", loadSelectedExam);
+    document.getElementById("exam-question-select").addEventListener("change", () => {
+      const questionId = document.getElementById("exam-question-select").value;
+      if (questionId) {
+        const questionRecord = cachedQuestions.find((item) => String(item.id) === questionId);
+        if (questionRecord) {
+          document.getElementById("exam-question-points").value = questionRecord.defaultPoints;
+        }
+      }
+    });
 
     async function refreshStudentSummary() {
       try {
@@ -1464,7 +1741,8 @@
       }
     });
 
-    loadAssignments().then(loadStudents).then(loadAcademicData).then(loadAuditEvents);
+    loadAssignments().then(loadStudents).then(loadAcademicData)
+      .then(loadAuditEvents).then(loadReports).then(loadQuestionBank);
   </script>
 </body>
 </html>
