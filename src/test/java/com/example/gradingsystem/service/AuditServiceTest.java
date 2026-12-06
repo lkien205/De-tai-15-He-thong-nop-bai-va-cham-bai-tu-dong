@@ -16,7 +16,7 @@ class AuditServiceTest {
     private final AuditService service = new AuditService(events, new ObjectMapper());
 
     @Test
-    void recordStoresActorActionEntityAndJsonDetailsWithoutRequestAuthentication() {
+    void recordUsesSystemActorOutsideAnHttpRequest() {
         when(events.save(any(AuditEvent.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         service.record("CLASS_CREATED", "AcademicClass", 12L, Map.of(
@@ -27,7 +27,7 @@ class AuditServiceTest {
         var captor = org.mockito.ArgumentCaptor.forClass(AuditEvent.class);
         verify(events).save(captor.capture());
         AuditEvent saved = captor.getValue();
-        assertEquals("unauthenticated", saved.getActor());
+        assertEquals("system", saved.getActor());
         assertEquals("CLASS_CREATED", saved.getAction());
         assertEquals("AcademicClass", saved.getEntityType());
         assertEquals("12", saved.getEntityId());
