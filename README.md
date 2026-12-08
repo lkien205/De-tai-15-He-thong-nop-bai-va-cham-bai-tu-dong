@@ -42,6 +42,27 @@ GET  /students
 POST /assignments/{id}/submissions
 GET  /submissions/{id}
 GET  /students/{studentId}/submissions
+
+GET  /courses
+POST /courses
+GET  /classes?courseId={id}
+POST /classes
+GET  /teachers
+POST /teachers
+GET  /classes/{classId}/students
+POST /classes/{classId}/students/{studentId}
+DELETE /classes/{classId}/students/{studentId}
+GET  /classes/{classId}/teachers
+POST /classes/{classId}/teachers/{teacherId}
+DELETE /classes/{classId}/teachers/{teacherId}
+GET  /teachers/{teacherId}/classes
+GET  /classes/{classId}/assignments
+POST /classes/{classId}/assignments
+GET  /classes/{classId}/schedule
+POST /classes/{classId}/schedule
+PUT  /classes/{classId}/schedule/{eventId}
+DELETE /classes/{classId}/schedule/{eventId}
+PUT  /assignments/{assignmentId}/deadline
 ```
 
 Ví dụ gửi bài từ PowerShell:
@@ -56,6 +77,14 @@ Invoke-RestMethod -Method Post `
 Submission được lưu với trạng thái `SUBMITTED`; API chỉ gửi thông điệp chấm sau khi transaction lưu bài nộp commit. Worker commit trạng thái `GRADING`, giả lập chấm, lưu điểm/nhận xét với trạng thái `GRADED`, rồi phát sự kiện kết quả vào RabbitMQ. Notification Service nhận sự kiện và gửi tới topic STOMP `/topic/students/{studentId}`.
 
 Giao diện tại `http://localhost:8080` tự subscribe topic theo sinh viên đang chọn và cập nhật điểm khi nhận thông báo realtime. Dữ liệu mẫu gồm bảy bài tập, tám sinh viên và hai bài nộp mẫu đã chấm cho mỗi sinh viên. Dashboard hiển thị tổng số bài nộp và số bài theo từng sinh viên.
+
+## Lớp học và lịch học
+
+Tab `Lớp học` cho phép tạo môn học, lớp, giảng viên, đăng ký sinh viên, phân công giảng viên và gắn bài tập vào lớp. Dữ liệu mẫu có một môn/lớp/giảng viên; các bản ghi mẫu được nạp không bị nhân đôi khi khởi động lại.
+
+Tab `Lịch học` cho phép tạo, sửa và gỡ lịch học/lịch kiểm tra, đặt hạn nộp cho bài tập và cấu hình có chấp nhận bài trễ hay không. Nếu cho phép nộp trễ, mỗi khoảng 24 giờ bắt đầu sau hạn sẽ trừ số điểm đã cấu hình; điểm cuối không thấp hơn 0. Bài nộp lưu ảnh chụp hạn và chính sách tại thời điểm nộp để việc sửa hạn sau này không thay đổi kết quả lịch sử.
+
+Thời gian API được truyền theo ISO-8601; giao diện chuyển thời gian nhập từ múi giờ trình duyệt sang UTC. Hiện tại hệ thống chưa có đăng nhập/phân quyền, nên các API quản lý lớp và lịch chỉ phù hợp môi trường demo nội bộ.
 
 ## Chạy kiểm thử
 
