@@ -119,14 +119,34 @@
     .assignment-card .muted, .student-card .muted { flex: 1; }
 
     label { display: block; margin: 15px 0 6px; font-size: 14px; font-weight: 600; }
-    select, textarea, .primary-button, .small-button {
+    input, select, textarea, .primary-button, .small-button {
       border: 2px solid #808080;
       border-radius: 0;
       font: inherit;
     }
 
-    select, textarea { width: 100%; padding: 8px; background: #fff; }
+    input, select, textarea { width: 100%; padding: 8px; background: #fff; }
     textarea { min-height: 150px; resize: vertical; }
+    .management-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      align-items: start;
+    }
+    .management-card { padding: 12px; border: 1px solid #808080; background: #fff; }
+    .management-card h3 { margin-bottom: 4px; }
+    .management-card label { margin-top: 10px; }
+    .management-card .primary-button { margin-top: 10px; }
+    .management-controls {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      align-items: end;
+      margin: 14px 0;
+    }
+    .management-list { margin: 0; padding-left: 20px; }
+    .management-list li { margin: 6px 0; overflow-wrap: anywhere; }
+    .management-message { min-height: 22px; margin: 10px 0 0; }
 
     .primary-button, .small-button {
       width: auto;
@@ -241,6 +261,7 @@
     body[data-theme="modern"] .muted,
     body[data-theme="modern"] .stat-label { color: #64748b; }
     body[data-theme="modern"] select,
+    body[data-theme="modern"] input,
     body[data-theme="modern"] textarea {
       border: 1px solid #cbd5e1;
       border-radius: 8px;
@@ -261,7 +282,7 @@
     }
 
     @media (max-width: 680px) {
-      .stats-grid, .workflow-grid, .card-grid { grid-template-columns: 1fr; }
+      .stats-grid, .workflow-grid, .card-grid, .management-grid, .management-controls { grid-template-columns: 1fr; }
       .panel { padding: 14px; }
       header { align-items: flex-start; }
       header h1 { font-size: 18px; }
@@ -280,6 +301,7 @@
     <button class="tab-button" id="tab-students" type="button" role="tab" aria-selected="false" aria-controls="panel-students" data-tab="students" tabindex="-1">Sinh viên</button>
     <button class="tab-button" id="tab-submit" type="button" role="tab" aria-selected="false" aria-controls="panel-submit" data-tab="submit" tabindex="-1">Nộp bài</button>
     <button class="tab-button" id="tab-submissions" type="button" role="tab" aria-selected="false" aria-controls="panel-submissions" data-tab="submissions" tabindex="-1">Bài đã nộp</button>
+    <button class="tab-button" id="tab-academic" type="button" role="tab" aria-selected="false" aria-controls="panel-academic" data-tab="academic" tabindex="-1">Lớp học</button>
   </nav>
 
   <main>
@@ -384,6 +406,107 @@
         <p class="muted">Đang tải bài nộp...</p>
       </div>
     </section>
+
+    <section class="panel" id="panel-academic" role="tabpanel" aria-labelledby="tab-academic" hidden>
+      <div class="panel-heading">
+        <h2>Quản lý môn học, lớp và giảng viên</h2>
+        <p class="muted">Tạo môn học/lớp, đăng ký sinh viên và phân công giảng viên phụ trách.</p>
+      </div>
+      <div class="management-grid">
+        <form class="management-card" id="course-form">
+          <h3>Tạo môn học</h3>
+          <label for="course-code">Mã môn</label>
+          <input id="course-code" maxlength="30" required>
+          <label for="course-name">Tên môn</label>
+          <input id="course-name" required>
+          <label for="course-description">Mô tả</label>
+          <input id="course-description">
+          <button class="primary-button" type="submit">Thêm môn học</button>
+        </form>
+
+        <form class="management-card" id="teacher-form">
+          <h3>Thêm giảng viên</h3>
+          <label for="teacher-name">Họ tên</label>
+          <input id="teacher-name" required>
+          <label for="teacher-email">Email</label>
+          <input id="teacher-email" type="email" required>
+          <button class="primary-button" type="submit">Thêm giảng viên</button>
+        </form>
+
+        <form class="management-card" id="class-form">
+          <h3>Tạo lớp học</h3>
+          <label for="class-course">Môn học</label>
+          <select id="class-course" required></select>
+          <label for="class-code">Mã lớp</label>
+          <input id="class-code" maxlength="40" required>
+          <label for="class-name">Tên lớp</label>
+          <input id="class-name" required>
+          <label for="class-term">Học kỳ</label>
+          <input id="class-term" required>
+          <label for="class-year">Năm học</label>
+          <input id="class-year" required>
+          <button class="primary-button" type="submit">Tạo lớp</button>
+        </form>
+      </div>
+
+      <div class="dashboard-section">
+        <h3>Danh sách môn học và giảng viên</h3>
+        <div class="management-grid">
+          <article class="management-card">
+            <h3>Môn học</h3>
+            <ul class="management-list" id="course-list"></ul>
+          </article>
+          <article class="management-card">
+            <h3>Giảng viên</h3>
+            <ul class="management-list" id="teacher-list"></ul>
+          </article>
+          <article class="management-card">
+            <h3>Lớp học</h3>
+            <ul class="management-list" id="class-list"></ul>
+          </article>
+        </div>
+      </div>
+
+      <div class="dashboard-section">
+        <h3>Danh sách lớp, phân công và học liệu</h3>
+        <div class="management-controls">
+          <div>
+            <label for="management-class">Lớp</label>
+            <select id="management-class" required></select>
+          </div>
+          <div>
+            <label for="roster-student">Sinh viên đăng ký</label>
+            <select id="roster-student" required></select>
+          </div>
+          <button class="small-button" id="enroll-student" type="button">Thêm sinh viên vào lớp</button>
+          <div>
+            <label for="class-teacher">Giảng viên phụ trách</label>
+            <select id="class-teacher" required></select>
+          </div>
+          <button class="small-button" id="assign-teacher" type="button">Phân công giảng viên</button>
+          <div>
+            <label for="class-assignment">Bài tập có sẵn</label>
+            <select id="class-assignment" required></select>
+          </div>
+          <button class="small-button" id="link-assignment" type="button">Gắn bài tập vào lớp</button>
+        </div>
+        <p class="management-message" id="academic-message" role="status" aria-live="polite"></p>
+        <div class="management-grid">
+          <article class="management-card">
+            <h3>Roster sinh viên</h3>
+            <ul class="management-list" id="class-roster"></ul>
+          </article>
+          <article class="management-card">
+            <h3>Giảng viên được phân công</h3>
+            <ul class="management-list" id="class-teachers"></ul>
+          </article>
+          <article class="management-card">
+            <h3>Bài tập của lớp</h3>
+            <ul class="management-list" id="class-assignments"></ul>
+          </article>
+        </div>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -397,12 +520,15 @@
     const submitButton = document.getElementById("submit-button");
     const notificationStatus = document.getElementById("notification-status");
     const themeToggle = document.getElementById("theme-toggle");
+    const rosterStudentSelect = document.getElementById("roster-student");
+    const classSelect = document.getElementById("management-class");
     const tabButtons = Array.from(document.querySelectorAll('[role="tab"]'));
     const panels = new Map(
       Array.from(document.querySelectorAll('[role="tabpanel"]'))
         .map((panel) => [panel.id, panel])
     );
     const assignmentNames = new Map();
+    let cachedStudents = [];
     let notificationSocket;
     let notificationReconnectTimer;
 
@@ -426,11 +552,11 @@
 
     async function api(url, options) {
       const response = await fetch(url, options);
+      const body = await response.text();
       if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(detail || `Yêu cầu thất bại (${response.status})`);
+        throw new Error(body || `Yêu cầu thất bại (${response.status})`);
       }
-      return response.json();
+      return body ? JSON.parse(body) : null;
     }
 
     function activateTab(name, focus = false) {
@@ -518,11 +644,14 @@
     }
 
     function renderStudents(students) {
+      cachedStudents = students;
       const previousStudentId = studentSelect.value;
       const previousHistoryStudentId = historyStudent.value;
+      const previousRosterStudentId = rosterStudentSelect.value;
       studentsList.replaceChildren();
       studentSelect.replaceChildren();
       historyStudent.replaceChildren();
+      rosterStudentSelect.replaceChildren();
       document.getElementById("student-count-rows").replaceChildren();
       document.getElementById("student-count").textContent = students.length;
       document.getElementById("submission-count").textContent =
@@ -539,6 +668,7 @@
         const optionLabel = `${student.name} (ID: ${student.id})`;
         createOption(studentSelect, student.id, optionLabel);
         createOption(historyStudent, student.id, optionLabel);
+        createOption(rosterStudentSelect, student.id, optionLabel);
 
         const card = document.createElement("article");
         card.className = "student-card";
@@ -581,6 +711,9 @@
       historyStudent.value = studentIds.includes(previousHistoryStudentId)
         ? previousHistoryStudentId
         : studentIds[0];
+      rosterStudentSelect.value = studentIds.includes(previousRosterStudentId)
+        ? previousRosterStudentId
+        : studentIds[0];
     }
 
     async function loadStudents() {
@@ -594,6 +727,247 @@
         studentsList.textContent = `Không tải được sinh viên: ${error.message}`;
       }
     }
+
+    function setAcademicMessage(text, kind = "") {
+      const status = document.getElementById("academic-message");
+      status.className = `management-message ${kind}`.trim();
+      status.textContent = text;
+    }
+
+    function setSelectOptions(select, items, label, placeholder) {
+      const previousValue = select.value;
+      select.replaceChildren();
+      createOption(select, "", placeholder);
+      items.forEach((item) => createOption(select, item.id, label(item)));
+      const availableIds = items.map((item) => String(item.id));
+      select.value = availableIds.includes(previousValue) ? previousValue : (availableIds[0] || "");
+    }
+
+    function renderManagementList(listId, items, label, onRemove) {
+      const list = document.getElementById(listId);
+      list.replaceChildren();
+      if (items.length === 0) {
+        const empty = document.createElement("li");
+        empty.className = "muted";
+        empty.textContent = "Chưa có dữ liệu.";
+        list.append(empty);
+        return;
+      }
+
+      items.forEach((item) => {
+        const row = document.createElement("li");
+        row.append(document.createTextNode(label(item)));
+        if (onRemove) {
+          const remove = document.createElement("button");
+          remove.className = "small-button";
+          remove.type = "button";
+          remove.textContent = "Gỡ";
+          remove.addEventListener("click", () => onRemove(item));
+          row.append(document.createTextNode(" "), remove);
+        }
+        list.append(row);
+      });
+    }
+
+    async function loadAcademicData() {
+      try {
+        const [courses, classes, teachers] = await Promise.all([
+          api("/courses"),
+          api("/classes"),
+          api("/teachers")
+        ]);
+        setSelectOptions(
+          document.getElementById("class-course"),
+          courses,
+          (course) => `${course.code} · ${course.name}`,
+          "Chọn môn học"
+        );
+        setSelectOptions(
+          classSelect,
+          classes,
+          (academicClass) => `${academicClass.classCode} · ${academicClass.name}`,
+          "Chọn lớp"
+        );
+        setSelectOptions(
+          document.getElementById("class-teacher"),
+          teachers,
+          (teacher) => `${teacher.fullName} · ${teacher.email}`,
+          "Chọn giảng viên"
+        );
+        setSelectOptions(
+          document.getElementById("class-assignment"),
+          Array.from(assignmentNames, ([id, title]) => ({ id, title })),
+          (assignment) => assignment.title,
+          "Chọn bài tập"
+        );
+        renderManagementList(
+          "course-list",
+          courses,
+          (course) => `${course.code} · ${course.name}`
+        );
+        renderManagementList(
+          "teacher-list",
+          teachers,
+          (teacher) => `${teacher.fullName} · ${teacher.email}`
+        );
+        renderManagementList(
+          "class-list",
+          classes,
+          (academicClass) =>
+            `${academicClass.courseCode} · ${academicClass.classCode} · ${academicClass.name} · ${academicClass.term} ${academicClass.academicYear}`
+        );
+        if (cachedStudents.length === 0) {
+          setAcademicMessage("Cần có sinh viên trước khi đăng ký vào lớp.", "muted");
+        }
+        await loadClassDetails();
+      } catch (error) {
+        setAcademicMessage(`Không tải được dữ liệu lớp học: ${error.message}`, "error");
+      }
+    }
+
+    async function loadClassDetails() {
+      const classId = classSelect.value;
+      if (!classId) {
+        renderManagementList("class-roster", [], () => "");
+        renderManagementList("class-teachers", [], () => "");
+        renderManagementList("class-assignments", [], () => "");
+        return;
+      }
+
+      try {
+        const [roster, teachers, assignments] = await Promise.all([
+          api(`/classes/${classId}/students`),
+          api(`/classes/${classId}/teachers`),
+          api(`/classes/${classId}/assignments`)
+        ]);
+        renderManagementList(
+          "class-roster",
+          roster,
+          (student) => student.name,
+          async (student) => {
+            try {
+              await api(`/classes/${classId}/students/${student.studentId}`, { method: "DELETE" });
+              await loadClassDetails();
+              await refreshStudentSummary();
+              setAcademicMessage("Đã gỡ sinh viên khỏi lớp.", "success");
+            } catch (error) {
+              setAcademicMessage(`Không gỡ được sinh viên: ${error.message}`, "error");
+            }
+          }
+        );
+        renderManagementList(
+          "class-teachers",
+          teachers,
+          (teacher) => `${teacher.fullName} · ${teacher.email}`,
+          async (teacher) => {
+            try {
+              await api(`/classes/${classId}/teachers/${teacher.teacherId}`, { method: "DELETE" });
+              await loadClassDetails();
+              setAcademicMessage("Đã gỡ phân công giảng viên.", "success");
+            } catch (error) {
+              setAcademicMessage(`Không gỡ được phân công: ${error.message}`, "error");
+            }
+          }
+        );
+        renderManagementList("class-assignments", assignments, (assignment) => assignment.title);
+      } catch (error) {
+        setAcademicMessage(`Không tải được roster của lớp: ${error.message}`, "error");
+      }
+    }
+
+    async function postJson(url, body) {
+      return api(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+    }
+
+    document.getElementById("course-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        await postJson("/courses", {
+          code: document.getElementById("course-code").value,
+          name: document.getElementById("course-name").value,
+          description: document.getElementById("course-description").value
+        });
+        event.currentTarget.reset();
+        await loadAcademicData();
+        setAcademicMessage("Đã tạo môn học.", "success");
+      } catch (error) {
+        setAcademicMessage(`Không tạo được môn học: ${error.message}`, "error");
+      }
+    });
+
+    document.getElementById("teacher-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        await postJson("/teachers", {
+          fullName: document.getElementById("teacher-name").value,
+          email: document.getElementById("teacher-email").value
+        });
+        event.currentTarget.reset();
+        await loadAcademicData();
+        setAcademicMessage("Đã thêm giảng viên.", "success");
+      } catch (error) {
+        setAcademicMessage(`Không thêm được giảng viên: ${error.message}`, "error");
+      }
+    });
+
+    document.getElementById("class-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        await postJson("/classes", {
+          courseId: Number(document.getElementById("class-course").value),
+          classCode: document.getElementById("class-code").value,
+          name: document.getElementById("class-name").value,
+          term: document.getElementById("class-term").value,
+          academicYear: document.getElementById("class-year").value
+        });
+        event.currentTarget.reset();
+        await loadAcademicData();
+        setAcademicMessage("Đã tạo lớp học.", "success");
+      } catch (error) {
+        setAcademicMessage(`Không tạo được lớp: ${error.message}`, "error");
+      }
+    });
+
+    classSelect.addEventListener("change", loadClassDetails);
+
+    document.getElementById("enroll-student").addEventListener("click", async () => {
+      try {
+        await api(`/classes/${classSelect.value}/students/${rosterStudentSelect.value}`, { method: "POST" });
+        await loadClassDetails();
+        await refreshStudentSummary();
+        setAcademicMessage("Đã đăng ký sinh viên vào lớp.", "success");
+      } catch (error) {
+        setAcademicMessage(`Không đăng ký được sinh viên: ${error.message}`, "error");
+      }
+    });
+
+    document.getElementById("assign-teacher").addEventListener("click", async () => {
+      try {
+        await api(`/classes/${classSelect.value}/teachers/${document.getElementById("class-teacher").value}`, {
+          method: "POST"
+        });
+        await loadClassDetails();
+        setAcademicMessage("Đã phân công giảng viên.", "success");
+      } catch (error) {
+        setAcademicMessage(`Không phân công được giảng viên: ${error.message}`, "error");
+      }
+    });
+
+    document.getElementById("link-assignment").addEventListener("click", async () => {
+      try {
+        await postJson(`/classes/${classSelect.value}/assignments`, {
+          assignmentId: Number(document.getElementById("class-assignment").value)
+        });
+        await loadClassDetails();
+        setAcademicMessage("Đã gắn bài tập vào lớp.", "success");
+      } catch (error) {
+        setAcademicMessage(`Không gắn được bài tập: ${error.message}`, "error");
+      }
+    });
 
     async function refreshStudentSummary() {
       try {
@@ -747,7 +1121,7 @@
       }
     });
 
-    loadAssignments().then(loadStudents);
+    loadAssignments().then(loadStudents).then(loadAcademicData);
   </script>
 </body>
 </html>
