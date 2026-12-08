@@ -66,6 +66,7 @@ public class AcademicDataInitializer implements CommandLineRunner {
         for (Assignment assignment : assignments.findAll()) {
             if (assignment.getAcademicClass() == null) {
                 assignment.assignToClass(academicClass);
+                assignments.save(assignment);
             }
         }
     }

@@ -11,6 +11,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Profile("api")
@@ -36,6 +38,11 @@ public class SubmissionService {
                 .orElseThrow(() -> new IllegalArgumentException("Assignment not found: " + assignmentId));
         Student student = students.findById(request.studentId())
                 .orElseThrow(() -> new IllegalArgumentException("Student not found: " + request.studentId()));
+        if (assignment.getDueAt() != null
+                && !assignment.isAllowLate()
+                && java.time.Instant.now().isAfter(assignment.getDueAt())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The assignment no longer accepts late submissions.");
+        }
 
         Submission submission = submissions.save(new Submission(assignment, student, request.content()));
         eventPublisher.publishEvent(new SubmissionSubmittedEvent(submission.getId()));

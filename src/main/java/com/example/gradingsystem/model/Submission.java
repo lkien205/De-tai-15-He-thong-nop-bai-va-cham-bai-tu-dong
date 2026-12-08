@@ -22,11 +22,24 @@ public class Submission {
     @Column(nullable = false)
     private Instant submittedAt;
 
+    private Instant dueAtSnapshot;
+
+    @Column(nullable = false, columnDefinition = "integer not null default 0")
+    private int latePenaltyPerDaySnapshot;
+
+    @Column(nullable = false, columnDefinition = "boolean not null default true")
+    private boolean allowLateSnapshot = true;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private SubmissionStatus status;
 
     private Integer score;
+
+    private Integer rawScore;
+
+    @Column(nullable = false, columnDefinition = "integer not null default 0")
+    private int latePenalty;
 
     @Column(columnDefinition = "TEXT")
     private String feedback;
@@ -40,6 +53,9 @@ public class Submission {
         this.student = student;
         this.content = content;
         this.submittedAt = Instant.now();
+        this.dueAtSnapshot = assignment.getDueAt();
+        this.latePenaltyPerDaySnapshot = assignment.getLatePenaltyPerDay();
+        this.allowLateSnapshot = assignment.isAllowLate();
         this.status = SubmissionStatus.SUBMITTED;
     }
 
@@ -48,14 +64,28 @@ public class Submission {
     public Student getStudent() { return student; }
     public String getContent() { return content; }
     public Instant getSubmittedAt() { return submittedAt; }
+    public Instant getDueAtSnapshot() { return dueAtSnapshot; }
+    public int getLatePenaltyPerDaySnapshot() { return latePenaltyPerDaySnapshot; }
+    public boolean isAllowLateSnapshot() { return allowLateSnapshot; }
     public SubmissionStatus getStatus() { return status; }
     public Integer getScore() { return score; }
+    public Integer getRawScore() { return rawScore; }
+    public int getLatePenalty() { return latePenalty; }
     public String getFeedback() { return feedback; }
     public Instant getGradedAt() { return gradedAt; }
+    public boolean isLate() {
+        return dueAtSnapshot != null && submittedAt.isAfter(dueAtSnapshot);
+    }
 
     public void setStatus(SubmissionStatus status) { this.status = status; }
     public void setResult(Integer score, String feedback) {
-        this.score = score;
+        setResult(score, 0, feedback);
+    }
+
+    public void setResult(Integer rawScore, int latePenalty, String feedback) {
+        this.rawScore = rawScore;
+        this.latePenalty = latePenalty;
+        this.score = Math.max(0, rawScore - latePenalty);
         this.feedback = feedback;
         this.status = SubmissionStatus.GRADED;
         this.gradedAt = Instant.now();
