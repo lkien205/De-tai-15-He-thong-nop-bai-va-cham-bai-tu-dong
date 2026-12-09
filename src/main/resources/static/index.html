@@ -29,6 +29,9 @@
 
     header h1 { margin: 0; font-size: 23px; }
 
+    .auth-controls { display: flex; align-items: center; gap: 8px; }
+    .auth-user { color: #fff; font-size: 13px; font-weight: 600; }
+
     .theme-toggle {
       flex: 0 0 auto;
       padding: 7px 10px;
@@ -209,6 +212,8 @@
       box-shadow: 0 4px 14px #0f172a14;
     }
 
+    body[data-theme="modern"] .auth-user { color: #0f172a; }
+
     body[data-theme="modern"] .theme-toggle,
     body[data-theme="modern"] .primary-button,
     body[data-theme="modern"] .small-button {
@@ -292,10 +297,14 @@
 <body>
   <header>
     <h1>Hệ thống nộp bài và chấm bài tự động</h1>
-    <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Giao diện: Cổ điển</button>
+    <div class="auth-controls">
+      <span class="auth-user" id="auth-user" hidden></span>
+      <button class="small-button" id="logout-button" type="button" hidden>Đăng xuất</button>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Giao diện: Cổ điển</button>
+    </div>
   </header>
 
-  <nav class="tabs" role="tablist" aria-label="Các chức năng">
+  <nav class="tabs" id="function-tabs" role="tablist" aria-label="Các chức năng" hidden>
     <button class="tab-button" id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="panel-overview" data-tab="overview">Tổng quan</button>
     <button class="tab-button" id="tab-assignments" type="button" role="tab" aria-selected="false" aria-controls="panel-assignments" data-tab="assignments" tabindex="-1">Bài tập mẫu</button>
     <button class="tab-button" id="tab-students" type="button" role="tab" aria-selected="false" aria-controls="panel-students" data-tab="students" tabindex="-1">Sinh viên</button>
@@ -309,7 +318,22 @@
   </nav>
 
   <main>
-    <section class="panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+    <section class="panel" id="login-panel">
+      <div class="panel-heading">
+        <h2>Đăng nhập hệ thống</h2>
+        <p class="muted">Tài khoản demo: admin, teacher.demo hoặc student01 đến student08. Mật khẩu được in một lần trong log API khi tạo tài khoản lần đầu, hoặc cấu hình qua biến môi trường DEMO_PASSWORD.</p>
+      </div>
+      <form id="login-form">
+        <label for="login-username">Tên đăng nhập</label>
+        <input id="login-username" name="username" autocomplete="username" required>
+        <label for="login-password">Mật khẩu</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        <button class="primary-button" id="login-button" type="submit">Đăng nhập</button>
+        <p id="login-message" class="management-message" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" hidden>
       <div class="panel-heading">
         <h2>Dashboard</h2>
       </div>
@@ -689,6 +713,10 @@
     const submitButton = document.getElementById("submit-button");
     const notificationStatus = document.getElementById("notification-status");
     const themeToggle = document.getElementById("theme-toggle");
+    const functionTabs = document.getElementById("function-tabs");
+    const loginPanel = document.getElementById("login-panel");
+    const loginForm = document.getElementById("login-form");
+    const loginButton = document.getElementById("login-button");
     const rosterStudentSelect = document.getElementById("roster-student");
     const classSelect = document.getElementById("management-class");
     const scheduleClassSelect = document.getElementById("schedule-class");
@@ -704,6 +732,9 @@
     let cachedStudents = [];
     let cachedAuditEvents = [];
     let cachedQuestions = [];
+    let csrfToken = "";
+    let csrfHeaderName = "X-XSRF-TOKEN";
+    let currentUser = null;
     let notificationSocket;
     let notificationReconnectTimer;
     let editingScheduleEventId = null;
@@ -726,13 +757,65 @@
       applyTheme(nextTheme);
     });
 
-    async function api(url, options) {
-      const response = await fetch(url, options);
+    async function refreshCsrfToken() {
+      const response = await fetch("/auth/csrf");
+      if (!response.ok) {
+        throw new Error(`Không lấy được mã bảo vệ phiên (${response.status}).`);
+      }
+      const token = await response.json();
+      csrfToken = token.token;
+      csrfHeaderName = token.headerName;
+    }
+
+    async function api(url, options = {}) {
+      const method = (options.method || "GET").toUpperCase();
+      const headers = new Headers(options.headers || {});
+      if (!["GET", "HEAD", "OPTIONS", "TRACE"].includes(method)) {
+        if (!csrfToken) await refreshCsrfToken();
+        headers.set(csrfHeaderName, csrfToken);
+      }
+      const response = await fetch(url, { ...options, headers });
       const body = await response.text();
       if (!response.ok) {
-        throw new Error(body || `Yêu cầu thất bại (${response.status})`);
+        const error = new Error(body || `Yêu cầu thất bại (${response.status})`);
+        error.status = response.status;
+        if (response.status === 401 && !url.startsWith("/auth/")) {
+          showLoggedOut("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+        }
+        throw error;
       }
       return body ? JSON.parse(body) : null;
+    }
+
+    function showLoggedOut(messageText = "") {
+      currentUser = null;
+      loginPanel.hidden = false;
+      functionTabs.hidden = true;
+      document.getElementById("auth-user").hidden = true;
+      document.getElementById("logout-button").hidden = true;
+      panels.forEach((panel) => { panel.hidden = true; });
+      tabButtons.forEach((button) => { button.hidden = true; });
+      const status = document.getElementById("login-message");
+      status.className = `management-message ${messageText ? "error" : ""}`.trim();
+      status.textContent = messageText;
+    }
+
+    function showAuthenticatedUser(user) {
+      currentUser = user;
+      loginPanel.hidden = true;
+      functionTabs.hidden = false;
+      document.getElementById("auth-user").hidden = false;
+      document.getElementById("logout-button").hidden = false;
+      const roleNames = { ADMIN: "Quản trị", TEACHER: "Giảng viên", STUDENT: "Sinh viên" };
+      document.getElementById("auth-user").textContent =
+        `${user.displayName} · ${roleNames[user.role] || user.role}`;
+      const teacherOnlyTabs = new Set([
+        "academic", "schedule", "reports", "question-bank", "audit"
+      ]);
+      tabButtons.forEach((button) => {
+        button.hidden = user.role === "STUDENT" && teacherOnlyTabs.has(button.dataset.tab);
+      });
+      activateTab("overview");
     }
 
     function activateTab(name, focus = false) {
@@ -752,15 +835,17 @@
     tabButtons.forEach((button, index) => {
       button.addEventListener("click", () => activateTab(button.dataset.tab));
       button.addEventListener("keydown", (event) => {
-        let nextIndex = index;
-        if (event.key === "ArrowRight") nextIndex = (index + 1) % tabButtons.length;
-        else if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabButtons.length) % tabButtons.length;
+        const visibleTabs = tabButtons.filter((tab) => !tab.hidden);
+        const currentIndex = visibleTabs.indexOf(button);
+        let nextIndex = currentIndex;
+        if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % visibleTabs.length;
+        else if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + visibleTabs.length) % visibleTabs.length;
         else if (event.key === "Home") nextIndex = 0;
-        else if (event.key === "End") nextIndex = tabButtons.length - 1;
+        else if (event.key === "End") nextIndex = visibleTabs.length - 1;
         else return;
 
         event.preventDefault();
-        activateTab(tabButtons[nextIndex].dataset.tab, true);
+        activateTab(visibleTabs[nextIndex].dataset.tab, true);
       });
     });
 
@@ -1368,6 +1453,76 @@
       });
     }
 
+    async function loadAuthenticatedData() {
+      await loadAssignments();
+      await loadStudents();
+      if (currentUser.role === "STUDENT") return;
+      await loadAcademicData();
+      await loadAuditEvents();
+      await loadReports();
+      await loadQuestionBank();
+    }
+
+    async function initializeSession() {
+      showLoggedOut();
+      try {
+        await refreshCsrfToken();
+        const response = await fetch("/auth/me");
+        if (response.status === 401) return;
+        if (!response.ok) {
+          throw new Error(`Không kiểm tra được phiên đăng nhập (${response.status}).`);
+        }
+        showAuthenticatedUser(await response.json());
+        await loadAuthenticatedData();
+      } catch (error) {
+        showLoggedOut(`Không khởi tạo được phiên: ${error.message}`);
+      }
+    }
+
+    loginForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      loginButton.disabled = true;
+      const status = document.getElementById("login-message");
+      status.className = "management-message";
+      status.textContent = "Đang đăng nhập...";
+      try {
+        await refreshCsrfToken();
+        const user = await api("/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: document.getElementById("login-username").value,
+            password: document.getElementById("login-password").value
+          })
+        });
+        loginForm.reset();
+        showAuthenticatedUser(user);
+        status.textContent = "";
+        await loadAuthenticatedData();
+      } catch (error) {
+        status.className = "management-message error";
+        status.textContent = `Đăng nhập thất bại: ${error.message}`;
+      } finally {
+        loginButton.disabled = false;
+      }
+    });
+
+    document.getElementById("logout-button").addEventListener("click", async () => {
+      try {
+        await api("/auth/logout", { method: "POST" });
+        csrfToken = "";
+        clearTimeout(notificationReconnectTimer);
+        if (notificationSocket) notificationSocket.close();
+        notificationSocket = null;
+        showLoggedOut("Bạn đã đăng xuất.");
+        await refreshCsrfToken();
+      } catch (error) {
+        const status = document.getElementById("login-message");
+        status.className = "management-message error";
+        status.textContent = `Không đăng xuất được: ${error.message}`;
+      }
+    });
+
     document.getElementById("course-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       try {
@@ -1741,8 +1896,7 @@
       }
     });
 
-    loadAssignments().then(loadStudents).then(loadAcademicData)
-      .then(loadAuditEvents).then(loadReports).then(loadQuestionBank);
+    initializeSession();
   </script>
 </body>
 </html>

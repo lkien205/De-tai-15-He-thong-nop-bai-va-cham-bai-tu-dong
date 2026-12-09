@@ -37,6 +37,7 @@ services:
       SPRING_DATASOURCE_USERNAME: grading
       SPRING_DATASOURCE_PASSWORD: grading
       SPRING_RABBITMQ_HOST: rabbitmq
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
     depends_on:
       postgres:
         condition: service_healthy

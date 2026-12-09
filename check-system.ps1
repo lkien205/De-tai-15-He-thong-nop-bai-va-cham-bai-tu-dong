@@ -4,6 +4,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$script:WebSession = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$script:CsrfHeaderName = ""
+$script:CsrfToken = ""
 
 function Invoke-JsonUtf8 {
     param(
@@ -17,12 +20,21 @@ function Invoke-JsonUtf8 {
         Uri = $Uri
         Method = $Method
         UseBasicParsing = $true
+        WebSession = $script:WebSession
         ErrorAction = "Stop"
     }
 
     if ($PSBoundParameters.ContainsKey("Body")) {
         $request.ContentType = "application/json"
         $request.Body = [Text.Encoding]::UTF8.GetBytes(($Body | ConvertTo-Json -Compress))
+    }
+    if ($Method -notin @("GET", "HEAD", "OPTIONS")) {
+        if ([string]::IsNullOrWhiteSpace($script:CsrfToken)) {
+            throw "CSRF token is unavailable. Authenticate with /auth/csrf before sending a request."
+        }
+        $headers = @{}
+        $headers[$script:CsrfHeaderName] = $script:CsrfToken
+        $request.Headers = $headers
     }
 
     $response = Invoke-WebRequest @request
@@ -76,6 +88,52 @@ if ($homepage.StatusCode -ne 200) {
     throw "Student homepage did not return HTTP 200."
 }
 Write-Host "PASS: Student homepage is available at http://localhost:8080."
+
+$demoPassword = $env:DEMO_PASSWORD
+if ([string]::IsNullOrWhiteSpace($demoPassword)) {
+    $securePassword = Read-Host "Enter the demo password from the API startup log" -AsSecureString
+    $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
+    try {
+        $demoPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer)
+    } finally {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($passwordPointer)
+    }
+}
+if ([string]::IsNullOrWhiteSpace($demoPassword)) {
+    throw "Set DEMO_PASSWORD or enter the one-time password printed by the API."
+}
+
+$csrf = Invoke-JsonUtf8 "http://localhost:8080/auth/csrf"
+$script:CsrfHeaderName = $csrf.headerName
+$script:CsrfToken = $csrf.token
+$username = if ([string]::IsNullOrWhiteSpace($env:DEMO_USERNAME)) { "admin" } else { $env:DEMO_USERNAME }
+$session = $null
+$loginDeadline = (Get-Date).AddSeconds(45)
+do {
+    try {
+        $session = Invoke-JsonUtf8 `
+            -Uri "http://localhost:8080/auth/login" `
+            -Method "POST" `
+            -Body @{ username = $username; password = $demoPassword }
+        break
+    } catch {
+        $statusCode = 0
+        if ($_.Exception.Response -and $_.Exception.Response.StatusCode) {
+            $statusCode = [int]$_.Exception.Response.StatusCode
+        }
+        if ($statusCode -ne 401 -or (Get-Date) -ge $loginDeadline) {
+            throw
+        }
+        Start-Sleep -Seconds 2
+    }
+} while ((Get-Date) -lt $loginDeadline)
+if ($null -eq $session) {
+    throw "Could not log in as '$username' within 45 seconds. Confirm the demo password and wait for API startup."
+}
+if ($session.role -notin @("ADMIN", "TEACHER")) {
+    throw "The system check requires an admin or teacher account; '$username' has role '$($session.role)'."
+}
+Write-Host "PASS: Logged in as $username with role $($session.role)."
 
 $assignments = @(Invoke-JsonUtf8 "http://localhost:8080/assignments")
 if ($assignments.Count -eq 0) {
