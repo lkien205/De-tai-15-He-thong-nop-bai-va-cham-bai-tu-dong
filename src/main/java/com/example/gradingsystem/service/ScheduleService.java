@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Service
@@ -21,13 +22,16 @@ public class ScheduleService {
     private final AcademicClassRepository classes;
     private final ScheduleEventRepository events;
     private final AssignmentRepository assignments;
+    private final AuditService auditService;
 
     public ScheduleService(AcademicClassRepository classes,
                            ScheduleEventRepository events,
-                           AssignmentRepository assignments) {
+                           AssignmentRepository assignments,
+                           AuditService auditService) {
         this.classes = classes;
         this.events = events;
         this.assignments = assignments;
+        this.auditService = auditService;
     }
 
     @Transactional(readOnly = true)
@@ -56,6 +60,13 @@ public class ScheduleService {
                 clean(request.room()),
                 clean(request.description())
         ));
+        auditService.record("SCHEDULE_EVENT_CREATED", "ScheduleEvent", event.getId(), Map.of(
+                "classId", classId,
+                "title", event.getTitle(),
+                "type", event.getType().name(),
+                "startsAt", event.getStartsAt(),
+                "endsAt", event.getEndsAt()
+        ));
         return toEventResponse(event);
     }
 
@@ -80,6 +91,13 @@ public class ScheduleService {
                 clean(request.room()),
                 clean(request.description())
         );
+        auditService.record("SCHEDULE_EVENT_UPDATED", "ScheduleEvent", eventId, Map.of(
+                "classId", classId,
+                "title", event.getTitle(),
+                "type", event.getType().name(),
+                "startsAt", event.getStartsAt(),
+                "endsAt", event.getEndsAt()
+        ));
         return toEventResponse(event);
     }
 
@@ -89,7 +107,12 @@ public class ScheduleService {
         if (!event.getAcademicClass().getId().equals(classId)) {
             throw notFound("Schedule event not found in this class: " + eventId);
         }
+        String title = event.getTitle();
         events.delete(event);
+        auditService.record("SCHEDULE_EVENT_DELETED", "ScheduleEvent", eventId, Map.of(
+                "classId", classId,
+                "title", title
+        ));
     }
 
     public Dtos.AssignmentScheduleResponse updateDeadline(
@@ -105,6 +128,12 @@ public class ScheduleService {
                 request.latePenaltyPerDay(),
                 request.allowLate()
         );
+        auditService.record("ASSIGNMENT_DEADLINE_UPDATED", "Assignment", assignmentId, Map.of(
+                "classId", String.valueOf(assignment.getAcademicClass().getId()),
+                "dueAt", request.dueAt(),
+                "latePenaltyPerDay", request.latePenaltyPerDay(),
+                "allowLate", request.allowLate()
+        ));
         return toAssignmentResponse(assignment);
     }
 

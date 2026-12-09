@@ -4,6 +4,7 @@ import com.example.gradingsystem.dto.Dtos;
 import com.example.gradingsystem.model.Submission;
 import com.example.gradingsystem.model.SubmissionStatus;
 import com.example.gradingsystem.repository.SubmissionRepository;
+import com.example.gradingsystem.service.AuditService;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,15 +16,21 @@ import java.time.Instant;
 @Profile("worker")
 public class GradingService {
     private final SubmissionRepository submissions;
+    private final AuditService auditService;
 
-    public GradingService(SubmissionRepository submissions) {
+    public GradingService(SubmissionRepository submissions, AuditService auditService) {
         this.submissions = submissions;
+        this.auditService = auditService;
     }
 
     @Transactional
     public void markGrading(Long submissionId) {
         Submission submission = findSubmission(submissionId);
         submission.setStatus(SubmissionStatus.GRADING);
+        auditService.recordSystem("GRADING_STARTED", "Submission", submissionId, java.util.Map.of(
+                "assignmentId", String.valueOf(submission.getAssignment().getId()),
+                "studentId", String.valueOf(submission.getStudent().getId())
+        ));
     }
 
     @Transactional
@@ -42,6 +49,12 @@ public class GradingService {
 
         submission.setResult(rawScore, latePenalty, feedback);
         submissions.save(submission);
+        auditService.recordSystem("GRADING_COMPLETED", "Submission", submissionId, java.util.Map.of(
+                "score", submission.getScore(),
+                "rawScore", rawScore,
+                "latePenalty", latePenalty,
+                "status", submission.getStatus().name()
+        ));
 
         return new Dtos.GradingResult(
                 submission.getId(),

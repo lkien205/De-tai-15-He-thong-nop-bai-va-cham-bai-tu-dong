@@ -6,6 +6,7 @@ import com.example.gradingsystem.model.Student;
 import com.example.gradingsystem.model.Submission;
 import com.example.gradingsystem.model.SubmissionStatus;
 import com.example.gradingsystem.repository.SubmissionRepository;
+import com.example.gradingsystem.service.AuditService;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -17,7 +18,8 @@ import static org.mockito.Mockito.*;
 
 class GradingServiceTest {
     private final SubmissionRepository submissions = mock(SubmissionRepository.class);
-    private final GradingService gradingService = new GradingService(submissions);
+    private final AuditService auditService = mock(AuditService.class);
+    private final GradingService gradingService = new GradingService(submissions, auditService);
 
     @Test
     void markGradingCommitsTheIntermediateStatusForTheWorkerFlow() {

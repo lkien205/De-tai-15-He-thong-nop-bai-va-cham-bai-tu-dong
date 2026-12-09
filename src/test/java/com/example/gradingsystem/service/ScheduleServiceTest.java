@@ -25,7 +25,8 @@ class ScheduleServiceTest {
     private final AcademicClassRepository classes = mock(AcademicClassRepository.class);
     private final ScheduleEventRepository events = mock(ScheduleEventRepository.class);
     private final AssignmentRepository assignments = mock(AssignmentRepository.class);
-    private final ScheduleService service = new ScheduleService(classes, events, assignments);
+    private final AuditService auditService = mock(AuditService.class);
+    private final ScheduleService service = new ScheduleService(classes, events, assignments, auditService);
     private final AcademicClass academicClass = new AcademicClass(
             new Course("CS101", "Computer Science", null), "CS101-A", "Class A", "Fall", "2026"
     );

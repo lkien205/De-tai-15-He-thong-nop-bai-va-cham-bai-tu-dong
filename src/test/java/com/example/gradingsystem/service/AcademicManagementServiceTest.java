@@ -24,8 +24,9 @@ class AcademicManagementServiceTest {
     private final ClassEnrollmentRepository enrollments = mock(ClassEnrollmentRepository.class);
     private final TeachingAssignmentRepository teachingAssignments = mock(TeachingAssignmentRepository.class);
     private final AssignmentRepository assignments = mock(AssignmentRepository.class);
+    private final AuditService auditService = mock(AuditService.class);
     private final AcademicManagementService service = new AcademicManagementService(
-            courses, classes, teachers, students, enrollments, teachingAssignments, assignments
+            courses, classes, teachers, students, enrollments, teachingAssignments, assignments, auditService
     );
 
     @Test
