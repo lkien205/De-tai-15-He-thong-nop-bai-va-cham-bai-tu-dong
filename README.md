@@ -109,7 +109,7 @@ Invoke-RestMethod -Method Post `
 
 Submission được lưu với trạng thái `SUBMITTED`; API chỉ gửi thông điệp chấm sau khi transaction lưu bài nộp commit. Worker commit trạng thái `GRADING`, giả lập chấm, lưu điểm/nhận xét với trạng thái `GRADED`, rồi phát sự kiện kết quả vào RabbitMQ. Notification Service nhận sự kiện và gửi tới topic STOMP `/topic/students/{studentId}`.
 
-Giao diện tại `http://localhost:8080` yêu cầu đăng nhập và tự subscribe topic theo sinh viên đang chọn để cập nhật điểm realtime. Tài khoản mẫu gồm `admin`, `teacher.demo` và `student01` đến `student08`; vai trò sinh viên chỉ xem/nộp bài cho hồ sơ được liên kết. Dữ liệu gốc gồm bảy bài tập, tám sinh viên và hai bài nộp mẫu đã chấm cho mỗi sinh viên.
+Giao diện tại `http://localhost:8080` yêu cầu đăng nhập và tự subscribe topic theo sinh viên đang chọn để cập nhật điểm realtime. Tài khoản gồm `admin`, `giangvien` và `hocsinh01` đến `hocsinh08`; vai trò sinh viên chỉ xem/nộp bài cho hồ sơ được liên kết. Dữ liệu gốc gồm bảy bài tập, tám sinh viên và hai bài nộp mẫu đã chấm cho mỗi sinh viên.
 
 ## Lớp học và lịch học
 

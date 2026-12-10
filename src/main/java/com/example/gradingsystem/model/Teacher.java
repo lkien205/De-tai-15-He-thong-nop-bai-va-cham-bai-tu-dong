@@ -25,4 +25,9 @@ public class Teacher {
     public Long getId() { return id; }
     public String getFullName() { return fullName; }
     public String getEmail() { return email; }
+
+    public void updateProfile(String fullName, String email) {
+        this.fullName = fullName;
+        this.email = email;
+    }
 }
