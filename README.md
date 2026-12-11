@@ -64,6 +64,17 @@ PUT  /classes/{classId}/schedule/{eventId}
 DELETE /classes/{classId}/schedule/{eventId}
 PUT  /assignments/{assignmentId}/deadline
 GET  /audit-events?limit={1..500}
+GET  /reports/dashboard?classId={id}
+GET  /reports/submissions.csv?classId={id}
+GET  /question-bank
+POST /question-bank
+DELETE /question-bank/{questionId}
+GET  /exam-templates
+POST /exam-templates
+DELETE /exam-templates/{templateId}
+GET  /exam-templates/{templateId}
+POST /exam-templates/{templateId}/questions
+DELETE /exam-templates/{templateId}/questions/{questionId}
 ```
 
 Ví dụ gửi bài từ PowerShell:
@@ -88,6 +99,10 @@ Tab `Lịch học` cho phép tạo, sửa và gỡ lịch học/lịch kiểm tr
 Thời gian API được truyền theo ISO-8601; giao diện chuyển thời gian nhập từ múi giờ trình duyệt sang UTC. Hiện tại hệ thống chưa có đăng nhập/phân quyền, nên các API quản lý lớp và lịch chỉ phù hợp môi trường demo nội bộ.
 
 Tab `Nhật ký` và API `GET /audit-events` hiển thị tối đa 500 thao tác gần nhất, gồm thay đổi môn/lớp/giảng viên/danh sách lớp/bài tập, lịch/hạn nộp và tiến trình chấm. Các bản ghi được lưu cùng transaction nghiệp vụ; thao tác worker được ghi nhận với tác nhân `system`. Do chưa có xác thực, thao tác HTTP hiện được ghi nhận là `unauthenticated`, không phải danh tính người dùng đã xác minh.
+
+Tab `Báo cáo` cung cấp số lượng bài nộp theo trạng thái, bài trễ và điểm trung bình; có thể lọc số liệu theo lớp. API CSV xuất danh sách bài nộp, trạng thái, thời gian, điểm và nhận xét; các ô có tiền tố công thức bảng tính được xử lý để tránh thực thi công thức khi mở tệp.
+
+Tab `Ngân hàng câu hỏi` quản lý câu hỏi trắc nghiệm/tự luận ngắn và bộ đề tái sử dụng, cho phép thêm/gỡ câu hỏi và thiết lập điểm riêng trong từng bộ đề. Đây là phần quản lý nội dung đề, chưa bao gồm phát hành kỳ thi, bài làm của sinh viên hay chấm đáp án. Vì ứng dụng chưa có đăng nhập/phân quyền, các dashboard chưa giới hạn vai trò và đáp án tham khảo có thể truy cập qua API; chỉ dùng dữ liệu demo cho đến khi bổ sung bảo vệ truy cập.
 
 ## Chạy kiểm thử
 
