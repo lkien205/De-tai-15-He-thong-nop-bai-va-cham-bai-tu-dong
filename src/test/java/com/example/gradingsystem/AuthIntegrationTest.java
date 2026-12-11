@@ -122,6 +122,75 @@ class AuthIntegrationTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    @Transactional
+    void passwordCanBeChangedAndTheNewPasswordIsRequiredForTheNextLogin() throws Exception {
+        String username = "auth-change-" + System.nanoTime();
+        accounts.saveAndFlush(new UserAccount(
+                username,
+                "Auth password test",
+                passwordEncoder.encode("OldPassword123!"),
+                UserRole.ADMIN,
+                null
+        ));
+        CsrfDetails csrf = getCsrf();
+        MvcResult login = mockMvc.perform(post("/auth/login")
+                        .cookie(csrf.cookie())
+                        .header(csrf.headerName(), csrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new LoginBody(username, "OldPassword123!")
+                        )))
+                .andExpect(status().isOk())
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) login.getRequest().getSession(false);
+
+        mockMvc.perform(post("/auth/change-password")
+                        .session(session)
+                        .cookie(csrf.cookie())
+                        .header(csrf.headerName(), csrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new PasswordChangeBody("incorrect", "NewPassword123!", "NewPassword123!")
+                        )))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/auth/change-password")
+                        .session(session)
+                        .cookie(csrf.cookie())
+                        .header(csrf.headerName(), csrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new PasswordChangeBody("OldPassword123!", "NewPassword123!", "Mismatch123!")
+                        )))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/auth/change-password")
+                        .session(session)
+                        .cookie(csrf.cookie())
+                        .header(csrf.headerName(), csrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new PasswordChangeBody("OldPassword123!", "NewPassword123!", "NewPassword123!")
+                        )))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/auth/me").session(session))
+                .andExpect(status().isOk());
+
+        CsrfDetails newLoginCsrf = getCsrf();
+        mockMvc.perform(post("/auth/login")
+                        .cookie(newLoginCsrf.cookie())
+                        .header(newLoginCsrf.headerName(), newLoginCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginBody(username, "OldPassword123!"))))
+                .andExpect(status().isUnauthorized());
+        CsrfDetails currentLoginCsrf = getCsrf();
+        mockMvc.perform(post("/auth/login")
+                        .cookie(currentLoginCsrf.cookie())
+                        .header(currentLoginCsrf.headerName(), currentLoginCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginBody(username, "NewPassword123!"))))
+                .andExpect(status().isOk());
+    }
+
     private CsrfDetails getCsrf() throws Exception {
         MvcResult result = mockMvc.perform(get("/auth/csrf"))
                 .andExpect(status().isOk())
@@ -136,5 +205,6 @@ class AuthIntegrationTest {
     }
 
     private record LoginBody(String username, String password) {}
+    private record PasswordChangeBody(String currentPassword, String newPassword, String confirmPassword) {}
     private record CsrfDetails(String headerName, String token, Cookie cookie) {}
 }
