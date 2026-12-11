@@ -70,7 +70,8 @@ public class AuditService {
             if (principal != null && !principal.getName().isBlank()) {
                 return principal.getName();
             }
+            return "unauthenticated";
         }
-        return "unauthenticated";
+        return "system";
     }
 }
