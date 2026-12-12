@@ -43,8 +43,15 @@ public class SubmissionService {
                 && java.time.Instant.now().isAfter(assignment.getDueAt())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The assignment no longer accepts late submissions.");
         }
+        if (submissions.existsByStudent_IdAndAssignment_IdAndContent(
+                student.getId(), assignment.getId(), request.content().trim())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "An identical submission already exists for this assignment."
+            );
+        }
 
-        Submission submission = submissions.save(new Submission(assignment, student, request.content()));
+        Submission submission = submissions.save(new Submission(assignment, student, request.content().trim()));
         eventPublisher.publishEvent(new SubmissionSubmittedEvent(submission.getId()));
         return submission;
     }
