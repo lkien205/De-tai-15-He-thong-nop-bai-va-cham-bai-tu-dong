@@ -5,6 +5,7 @@ import com.example.gradingsystem.service.QuestionBankService;
 import jakarta.validation.Valid;
 import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
+import com.example.gradingsystem.model.QuestionType;
 
 import java.util.List;
 
@@ -18,8 +19,10 @@ public class QuestionBankController {
     }
 
     @GetMapping("/question-bank")
-    public List<QuestionBankDtos.QuestionResponse> listQuestions() {
-        return questionBank.listQuestions();
+    public List<QuestionBankDtos.QuestionResponse> listQuestions(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) QuestionType type) {
+        return questionBank.listQuestions(search, type);
     }
 
     @PostMapping("/question-bank")
