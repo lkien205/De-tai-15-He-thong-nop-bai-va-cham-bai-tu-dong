@@ -22,8 +22,11 @@ Student Client -> API -> RabbitMQ -> Grading Worker -> RabbitMQ
 
 ```powershell
 cd C:\Users\ADMIN\Downloads\grading-system
+$env:DEMO_PASSWORD = "Thay-bang-mat-khau-demo-rieng"
 docker compose up --build --remove-orphans
 ```
+
+Nếu `DEMO_PASSWORD` được đặt, các tài khoản demo dùng mật khẩu này (và được đồng bộ lại khi khởi động API). Nếu bỏ trống, API tạo mật khẩu ngẫu nhiên một lần và ghi vào log lúc tạo tài khoản; lấy lại bằng `docker compose logs api`. Không dùng mật khẩu demo trên môi trường công khai.
 
 Compose chạy riêng các service:
 
@@ -37,6 +40,10 @@ API, Grading Worker và Notification Service là ba container độc lập, dùn
 ## API
 
 ```text
+GET  /auth/csrf
+POST /auth/login
+GET  /auth/me
+POST /auth/logout
 GET  /assignments
 GET  /students
 POST /assignments/{id}/submissions
@@ -77,32 +84,46 @@ POST /exam-templates/{templateId}/questions
 DELETE /exam-templates/{templateId}/questions/{questionId}
 ```
 
-Ví dụ gửi bài từ PowerShell:
+Các API ghi dữ liệu yêu cầu session đăng nhập và header CSRF. Ví dụ đăng nhập và gửi bài từ PowerShell:
 
 ```powershell
+$webSession = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$csrf = Invoke-RestMethod "http://localhost:8080/auth/csrf" -WebSession $webSession
+$headers = @{}
+$headers[$csrf.headerName] = $csrf.token
+$login = @{
+  username = "admin"
+  password = $env:DEMO_PASSWORD
+} | ConvertTo-Json
+Invoke-RestMethod -Method Post `
+  -Uri "http://localhost:8080/auth/login" `
+  -WebSession $webSession -Headers $headers `
+  -ContentType "application/json" -Body $login
+
 $body = @{ studentId = 1; content = "Giải thích thuật toán sắp xếp, ví dụ code và test kết quả" } | ConvertTo-Json
 Invoke-RestMethod -Method Post `
   -Uri "http://localhost:8080/assignments/1/submissions" `
+  -WebSession $webSession -Headers $headers `
   -ContentType "application/json" -Body $body
 ```
 
 Submission được lưu với trạng thái `SUBMITTED`; API chỉ gửi thông điệp chấm sau khi transaction lưu bài nộp commit. Worker commit trạng thái `GRADING`, giả lập chấm, lưu điểm/nhận xét với trạng thái `GRADED`, rồi phát sự kiện kết quả vào RabbitMQ. Notification Service nhận sự kiện và gửi tới topic STOMP `/topic/students/{studentId}`.
 
-Giao diện tại `http://localhost:8080` tự subscribe topic theo sinh viên đang chọn và cập nhật điểm khi nhận thông báo realtime. Dữ liệu mẫu gồm bảy bài tập, tám sinh viên và hai bài nộp mẫu đã chấm cho mỗi sinh viên. Dashboard hiển thị tổng số bài nộp và số bài theo từng sinh viên.
+Giao diện tại `http://localhost:8080` yêu cầu đăng nhập và tự subscribe topic theo sinh viên đang chọn để cập nhật điểm realtime. Tài khoản mẫu gồm `admin`, `teacher.demo` và `student01` đến `student08`; vai trò sinh viên chỉ xem/nộp bài cho hồ sơ được liên kết. Dữ liệu gốc gồm bảy bài tập, tám sinh viên và hai bài nộp mẫu đã chấm cho mỗi sinh viên.
 
 ## Lớp học và lịch học
 
-Tab `Lớp học` cho phép tạo môn học, lớp, giảng viên, đăng ký sinh viên, phân công giảng viên và gắn bài tập vào lớp. Dữ liệu mẫu có một môn/lớp/giảng viên; các bản ghi mẫu được nạp không bị nhân đôi khi khởi động lại.
+Tab `Lớp học` cho phép tạo môn học, lớp, giảng viên, đăng ký sinh viên, phân công giảng viên và gắn bài tập vào lớp. Có năm môn/lớp/giảng viên mẫu; mỗi lớp có roster sinh viên và dữ liệu được nạp idempotent.
 
 Tab `Lịch học` cho phép tạo, sửa và gỡ lịch học/lịch kiểm tra, đặt hạn nộp cho bài tập và cấu hình có chấp nhận bài trễ hay không. Nếu cho phép nộp trễ, mỗi khoảng 24 giờ bắt đầu sau hạn sẽ trừ số điểm đã cấu hình; điểm cuối không thấp hơn 0. Bài nộp lưu ảnh chụp hạn và chính sách tại thời điểm nộp để việc sửa hạn sau này không thay đổi kết quả lịch sử.
 
-Thời gian API được truyền theo ISO-8601; giao diện chuyển thời gian nhập từ múi giờ trình duyệt sang UTC. Hiện tại hệ thống chưa có đăng nhập/phân quyền, nên các API quản lý lớp và lịch chỉ phù hợp môi trường demo nội bộ.
+Thời gian API được truyền theo ISO-8601; giao diện chuyển thời gian nhập từ múi giờ trình duyệt sang UTC. Lịch có chín sự kiện mẫu và các bài tập mẫu có deadline/chính sách trễ.
 
-Tab `Nhật ký` và API `GET /audit-events` hiển thị tối đa 500 thao tác gần nhất, gồm thay đổi môn/lớp/giảng viên/danh sách lớp/bài tập, lịch/hạn nộp và tiến trình chấm. Các bản ghi được lưu cùng transaction nghiệp vụ; thao tác worker được ghi nhận với tác nhân `system`. Do chưa có xác thực, thao tác HTTP hiện được ghi nhận là `unauthenticated`, không phải danh tính người dùng đã xác minh.
+Tab `Nhật ký` và API `GET /audit-events` hiển thị tối đa 500 thao tác gần nhất, gồm thay đổi môn/lớp/giảng viên/danh sách lớp/bài tập, lịch/hạn nộp, nội dung đề, tài khoản mẫu và tiến trình chấm. Các bản ghi được lưu cùng transaction nghiệp vụ; thao tác worker/khởi tạo dữ liệu được ghi nhận với tác nhân `system`.
 
 Tab `Báo cáo` cung cấp số lượng bài nộp theo trạng thái, bài trễ và điểm trung bình; có thể lọc số liệu theo lớp. API CSV xuất danh sách bài nộp, trạng thái, thời gian, điểm và nhận xét; các ô có tiền tố công thức bảng tính được xử lý để tránh thực thi công thức khi mở tệp.
 
-Tab `Ngân hàng câu hỏi` quản lý câu hỏi trắc nghiệm/tự luận ngắn và bộ đề tái sử dụng, cho phép thêm/gỡ câu hỏi và thiết lập điểm riêng trong từng bộ đề. Đây là phần quản lý nội dung đề, chưa bao gồm phát hành kỳ thi, bài làm của sinh viên hay chấm đáp án. Vì ứng dụng chưa có đăng nhập/phân quyền, các dashboard chưa giới hạn vai trò và đáp án tham khảo có thể truy cập qua API; chỉ dùng dữ liệu demo cho đến khi bổ sung bảo vệ truy cập.
+Tab `Ngân hàng câu hỏi` quản lý câu hỏi trắc nghiệm/tự luận ngắn và bộ đề tái sử dụng, cho phép thêm/gỡ câu hỏi và thiết lập điểm riêng trong từng bộ đề. Có tám câu hỏi mẫu và năm bộ đề mẫu. Đây là phần quản lý nội dung đề, chưa bao gồm phát hành kỳ thi, bài làm của sinh viên hay chấm đáp án. API quản lý, báo cáo, nhật ký và nội dung đáp án chỉ dành cho Teacher/Admin; không mở các cổng ứng dụng demo công khai. Notification Service WebSocket hiện vẫn chưa xác thực riêng.
 
 ## Chạy kiểm thử
 
