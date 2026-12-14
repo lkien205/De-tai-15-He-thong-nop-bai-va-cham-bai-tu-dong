@@ -25,8 +25,12 @@ public class AuditController {
 
     @GetMapping("/audit-events")
     public List<AuditEventResponse> recentEvents(
-            @RequestParam(defaultValue = "100") @Min(1) @Max(500) int limit) {
-        return auditService.listRecent(limit).stream().map(AuditEventResponse::from).toList();
+            @RequestParam(defaultValue = "100") @Min(1) @Max(500) int limit,
+            @RequestParam(required = false) String actor,
+            @RequestParam(required = false) String action) {
+        return auditService.searchRecent(limit, actor, action).stream()
+                .map(AuditEventResponse::from)
+                .toList();
     }
 
     public record AuditEventResponse(
