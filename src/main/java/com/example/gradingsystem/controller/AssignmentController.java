@@ -2,6 +2,9 @@ package com.example.gradingsystem.controller;
 
 import com.example.gradingsystem.dto.Dtos;
 import com.example.gradingsystem.model.Submission;
+import com.example.gradingsystem.model.Student;
+import com.example.gradingsystem.model.UserAccount;
+import com.example.gradingsystem.model.UserRole;
 import com.example.gradingsystem.repository.AssignmentRepository;
 import com.example.gradingsystem.repository.SubmissionRepository;
 import com.example.gradingsystem.repository.StudentRepository;
@@ -9,6 +12,8 @@ import com.example.gradingsystem.service.SubmissionService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.context.annotation.Profile;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -47,8 +52,18 @@ public class AssignmentController {
     }
 
     @GetMapping("/students")
-    public List<Dtos.StudentResponse> students() {
-        return students.findAll().stream()
+    public List<Dtos.StudentResponse> students(@AuthenticationPrincipal UserAccount account) {
+        List<Student> visibleStudents;
+        if (account.getRole() == UserRole.STUDENT) {
+            Long studentId = account.getStudentId();
+            if (studentId == null) {
+                throw new AccessDeniedException("Student account is not linked to a student record.");
+            }
+            visibleStudents = students.findById(studentId).stream().toList();
+        } else {
+            visibleStudents = students.findAll();
+        }
+        return visibleStudents.stream()
                 .map(student -> new Dtos.StudentResponse(
                         student.getId(),
                         student.getName(),
@@ -60,18 +75,34 @@ public class AssignmentController {
     @PostMapping("/assignments/{id}/submissions")
     public ResponseEntity<Dtos.SubmissionResponse> submit(
             @PathVariable Long id,
+            @AuthenticationPrincipal UserAccount account,
             @Valid @RequestBody Dtos.CreateSubmissionRequest request) {
+        requireStudentAccess(account, request.studentId());
         return ResponseEntity.accepted().body(toResponse(submissions.create(id, request)));
     }
 
     @GetMapping("/submissions/{id}")
-    public Dtos.SubmissionResponse submission(@PathVariable Long id) {
-        return toResponse(submissions.findById(id));
+    public Dtos.SubmissionResponse submission(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserAccount account) {
+        Submission submission = submissions.findById(id);
+        requireStudentAccess(account, submission.getStudent().getId());
+        return toResponse(submission);
     }
 
     @GetMapping("/students/{studentId}/submissions")
-    public List<Dtos.SubmissionResponse> studentSubmissions(@PathVariable Long studentId) {
+    public List<Dtos.SubmissionResponse> studentSubmissions(
+            @PathVariable Long studentId,
+            @AuthenticationPrincipal UserAccount account) {
+        requireStudentAccess(account, studentId);
         return submissions.findByStudent(studentId).stream().map(this::toResponse).toList();
+    }
+
+    private void requireStudentAccess(UserAccount account, Long studentId) {
+        if (account.getRole() == UserRole.STUDENT
+                && (account.getStudentId() == null || !account.getStudentId().equals(studentId))) {
+            throw new AccessDeniedException("Students can only access their own submissions.");
+        }
     }
 
     private Dtos.SubmissionResponse toResponse(Submission s) {
