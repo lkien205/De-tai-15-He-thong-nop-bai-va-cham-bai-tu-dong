@@ -32,6 +32,19 @@
     .auth-controls { display: flex; align-items: center; gap: 8px; }
     .auth-user { color: #fff; font-size: 13px; font-weight: 600; }
 
+    dialog {
+      width: min(440px, calc(100% - 24px));
+      border: 2px outset #fff;
+      padding: 18px;
+      color: #000;
+      background: #f4f4f4;
+    }
+
+    dialog::backdrop { background: rgb(0 0 0 / 55%); }
+    dialog form { display: grid; gap: 8px; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .dialog-actions .primary-button { margin-top: 0; }
+
     .theme-toggle {
       flex: 0 0 auto;
       padding: 7px 10px;
@@ -299,10 +312,28 @@
     <h1>Hệ thống nộp bài và chấm bài tự động</h1>
     <div class="auth-controls">
       <span class="auth-user" id="auth-user" hidden></span>
+      <button class="small-button" id="change-password-button" type="button" hidden>Đổi mật khẩu</button>
       <button class="small-button" id="logout-button" type="button" hidden>Đăng xuất</button>
       <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="false">Giao diện: Cổ điển</button>
     </div>
   </header>
+
+  <dialog id="change-password-dialog" aria-labelledby="change-password-title">
+    <form id="change-password-form">
+      <h2 id="change-password-title">Đổi mật khẩu</h2>
+      <label for="current-password">Mật khẩu hiện tại</label>
+      <input id="current-password" type="password" autocomplete="current-password" required>
+      <label for="new-password">Mật khẩu mới</label>
+      <input id="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+      <label for="confirm-password">Nhập lại mật khẩu mới</label>
+      <input id="confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+      <p id="change-password-message" class="management-message" role="status" aria-live="polite"></p>
+      <div class="dialog-actions">
+        <button class="primary-button" id="change-password-submit" type="submit">Cập nhật mật khẩu</button>
+        <button class="small-button" id="close-change-password" type="button">Đóng</button>
+      </div>
+    </form>
+  </dialog>
 
   <nav class="tabs" id="function-tabs" role="tablist" aria-label="Các chức năng" hidden>
     <button class="tab-button" id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="panel-overview" data-tab="overview">Tổng quan</button>
@@ -717,6 +748,11 @@
     const loginPanel = document.getElementById("login-panel");
     const loginForm = document.getElementById("login-form");
     const loginButton = document.getElementById("login-button");
+    const changePasswordButton = document.getElementById("change-password-button");
+    const changePasswordDialog = document.getElementById("change-password-dialog");
+    const changePasswordForm = document.getElementById("change-password-form");
+    const changePasswordSubmit = document.getElementById("change-password-submit");
+    const changePasswordMessage = document.getElementById("change-password-message");
     const rosterStudentSelect = document.getElementById("roster-student");
     const classSelect = document.getElementById("management-class");
     const scheduleClassSelect = document.getElementById("schedule-class");
@@ -792,6 +828,7 @@
       loginPanel.hidden = false;
       functionTabs.hidden = true;
       document.getElementById("auth-user").hidden = true;
+      changePasswordButton.hidden = true;
       document.getElementById("logout-button").hidden = true;
       panels.forEach((panel) => { panel.hidden = true; });
       tabButtons.forEach((button) => { button.hidden = true; });
@@ -805,6 +842,7 @@
       loginPanel.hidden = true;
       functionTabs.hidden = false;
       document.getElementById("auth-user").hidden = false;
+      changePasswordButton.hidden = false;
       document.getElementById("logout-button").hidden = false;
       const roleNames = { ADMIN: "Quản trị", TEACHER: "Giảng viên", STUDENT: "Sinh viên" };
       const roleName = roleNames[user.role] || user.role;
@@ -1506,6 +1544,40 @@
         status.textContent = `Đăng nhập thất bại: ${error.message}`;
       } finally {
         loginButton.disabled = false;
+      }
+    });
+
+    changePasswordButton.addEventListener("click", () => {
+      changePasswordForm.reset();
+      changePasswordMessage.className = "management-message";
+      changePasswordMessage.textContent = "";
+      changePasswordDialog.showModal();
+      document.getElementById("current-password").focus();
+    });
+
+    document.getElementById("close-change-password").addEventListener("click", () => {
+      changePasswordDialog.close();
+    });
+
+    changePasswordForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      changePasswordSubmit.disabled = true;
+      changePasswordMessage.className = "management-message";
+      changePasswordMessage.textContent = "Đang cập nhật mật khẩu...";
+      try {
+        await postJson("/auth/change-password", {
+          currentPassword: document.getElementById("current-password").value,
+          newPassword: document.getElementById("new-password").value,
+          confirmPassword: document.getElementById("confirm-password").value
+        });
+        changePasswordForm.reset();
+        changePasswordMessage.className = "management-message success";
+        changePasswordMessage.textContent = "Đổi mật khẩu thành công.";
+      } catch (error) {
+        changePasswordMessage.className = "management-message error";
+        changePasswordMessage.textContent = error.message;
+      } finally {
+        changePasswordSubmit.disabled = false;
       }
     });
 

@@ -2,6 +2,7 @@ package com.example.gradingsystem.controller;
 
 import com.example.gradingsystem.dto.AuthDtos;
 import com.example.gradingsystem.model.UserAccount;
+import com.example.gradingsystem.service.AccountPasswordService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -13,9 +14,9 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -35,15 +36,18 @@ public class AuthController {
     private final SecurityContextRepository securityContextRepository;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
     private final CsrfTokenRepository csrfTokenRepository;
+    private final AccountPasswordService accountPasswordService;
 
     public AuthController(AuthenticationManager authenticationManager,
                           SecurityContextRepository securityContextRepository,
                           SessionAuthenticationStrategy sessionAuthenticationStrategy,
-                          CsrfTokenRepository csrfTokenRepository) {
+                          CsrfTokenRepository csrfTokenRepository,
+                          AccountPasswordService accountPasswordService) {
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
         this.sessionAuthenticationStrategy = sessionAuthenticationStrategy;
         this.csrfTokenRepository = csrfTokenRepository;
+        this.accountPasswordService = accountPasswordService;
     }
 
     @GetMapping("/auth/csrf")
@@ -72,6 +76,25 @@ public class AuthController {
     @GetMapping("/auth/me")
     public AuthDtos.SessionResponse currentUser(@AuthenticationPrincipal UserAccount account) {
         return toResponse(account);
+    }
+
+    @PostMapping("/auth/change-password")
+    public ResponseEntity<String> changePassword(@AuthenticationPrincipal UserAccount account,
+                                                 @Valid @RequestBody AuthDtos.ChangePasswordRequest request) {
+        if (!request.newPassword().equals(request.confirmPassword())) {
+            return ResponseEntity.badRequest().body("Mật khẩu mới xác nhận không khớp.");
+        }
+        if (request.newPassword().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72) {
+            return ResponseEntity.badRequest().body("Mật khẩu mới không được vượt quá 72 byte.");
+        }
+        if (!accountPasswordService.changePassword(
+                account.getId(),
+                request.currentPassword(),
+                request.newPassword()
+        )) {
+            return ResponseEntity.badRequest().body("Mật khẩu hiện tại không đúng.");
+        }
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/auth/logout")

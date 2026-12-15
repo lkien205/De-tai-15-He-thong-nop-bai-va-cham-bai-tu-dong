@@ -43,6 +43,7 @@ API, Grading Worker và Notification Service là ba container độc lập, dùn
 GET  /auth/csrf
 POST /auth/login
 GET  /auth/me
+POST /auth/change-password
 POST /auth/logout
 GET  /assignments
 GET  /students
