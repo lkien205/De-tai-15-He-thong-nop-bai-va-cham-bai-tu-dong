@@ -57,6 +57,10 @@ public class UserAccount implements UserDetails {
     public String getDisplayName() { return displayName; }
     public UserRole getRole() { return role; }
     public Long getStudentId() { return student == null ? null : student.getId(); }
+    public void updateIdentity(String username, String displayName) {
+        this.username = username;
+        this.displayName = displayName;
+    }
     public void updatePasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
 
     @Override

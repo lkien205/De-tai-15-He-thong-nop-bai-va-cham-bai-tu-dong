@@ -321,7 +321,7 @@
     <section class="panel" id="login-panel">
       <div class="panel-heading">
         <h2>Đăng nhập hệ thống</h2>
-        <p class="muted">Tài khoản demo: admin, teacher.demo hoặc student01 đến student08. Mật khẩu được in một lần trong log API khi tạo tài khoản lần đầu, hoặc cấu hình qua biến môi trường DEMO_PASSWORD.</p>
+        <p class="muted">Tài khoản: admin, giangvien, hocsinh01 đến hocsinh08.</p>
       </div>
       <form id="login-form">
         <label for="login-username">Tên đăng nhập</label>
@@ -807,8 +807,10 @@
       document.getElementById("auth-user").hidden = false;
       document.getElementById("logout-button").hidden = false;
       const roleNames = { ADMIN: "Quản trị", TEACHER: "Giảng viên", STUDENT: "Sinh viên" };
-      document.getElementById("auth-user").textContent =
-        `${user.displayName} · ${roleNames[user.role] || user.role}`;
+      const roleName = roleNames[user.role] || user.role;
+      document.getElementById("auth-user").textContent = user.displayName === roleName
+        ? user.displayName
+        : `${user.displayName} · ${roleName}`;
       const teacherOnlyTabs = new Set([
         "academic", "schedule", "reports", "question-bank", "audit"
       ]);

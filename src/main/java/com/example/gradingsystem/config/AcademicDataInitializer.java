@@ -48,8 +48,17 @@ public class AcademicDataInitializer implements CommandLineRunner {
                 .orElseGet(() -> classes.save(new AcademicClass(
                         course, "CT101-01", "Lop CT101-01", "Hoc ky 1", "2026-2027"
                 )));
-        Teacher teacher = teachers.findByEmailIgnoreCase("teacher.demo@grading.local")
-                .orElseGet(() -> teachers.save(new Teacher("Giang vien mau", "teacher.demo@grading.local")));
+        String oldTeacherEmail = "teacher.demo@grading.local";
+        String teacherEmail = "giangvien@grading.local";
+        var oldTeacher = teachers.findByEmailIgnoreCase(oldTeacherEmail);
+        var currentTeacher = teachers.findByEmailIgnoreCase(teacherEmail);
+        if (oldTeacher.isPresent() && currentTeacher.isPresent()
+                && !oldTeacher.get().getId().equals(currentTeacher.get().getId())) {
+            throw new IllegalStateException("Both legacy and current teacher accounts exist.");
+        }
+        Teacher teacher = oldTeacher.or(() -> currentTeacher)
+                .orElseGet(() -> teachers.save(new Teacher("Giảng viên", teacherEmail)));
+        teacher.updateProfile("Giảng viên", teacherEmail);
 
         for (Student student : students.findAll()) {
             if (!enrollments.existsByAcademicClass_IdAndStudent_IdAndActiveTrue(

@@ -63,14 +63,18 @@ public class DemoUserAccountInitializer implements CommandLineRunner {
         Map<String, Student> studentsByName = students.findAll().stream()
                 .collect(Collectors.toMap(Student::getName, student -> student));
         List<UserSeed> seeds = new ArrayList<>();
-        seeds.add(new UserSeed("admin", "Quan tri vien demo", UserRole.ADMIN, null));
-        seeds.add(new UserSeed("teacher.demo", "Giang vien mau", UserRole.TEACHER, null));
+        seeds.add(new UserSeed("admin", "Quản trị viên", UserRole.ADMIN, null));
+        seeds.add(new UserSeed("giangvien", "Giảng viên", UserRole.TEACHER, null));
+        migrateUsername("teacher.demo", "giangvien", "Giảng viên");
         for (int index = 0; index < STUDENT_NAMES.size(); index++) {
             String studentName = STUDENT_NAMES.get(index);
             Student student = java.util.Optional.ofNullable(studentsByName.get(studentName))
                     .orElseThrow(() -> new IllegalStateException("Seed student is missing: " + studentName));
+            String legacyUsername = "student%02d".formatted(index + 1);
+            String username = "hocsinh%02d".formatted(index + 1);
+            migrateUsername(legacyUsername, username, studentName);
             seeds.add(new UserSeed(
-                    "student%02d".formatted(index + 1),
+                    username,
                     studentName,
                     UserRole.STUDENT,
                     student
@@ -80,7 +84,6 @@ public class DemoUserAccountInitializer implements CommandLineRunner {
         List<UserSeed> missing = seeds.stream()
                 .filter(seed -> accounts.findByUsernameIgnoreCase(seed.username()).isEmpty())
                 .toList();
-        if (missing.isEmpty() && (configuredPassword == null || configuredPassword.isBlank())) return;
 
         String password = configuredPassword;
         if (!missing.isEmpty() && (password == null || password.isBlank())) {
@@ -102,14 +105,35 @@ public class DemoUserAccountInitializer implements CommandLineRunner {
                         "username", account.getUsername(),
                         "role", account.getRole().name()
                 ));
-            } else if (configuredPassword != null && !configuredPassword.isBlank()
-                    && !passwordEncoder.matches(configuredPassword, existing.get().getPassword())) {
+            } else {
                 UserAccount account = existing.get();
-                account.updatePasswordHash(passwordEncoder.encode(configuredPassword));
-                auditService.recordSystem("DEMO_ACCOUNT_PASSWORD_CONFIGURED", "UserAccount", account.getId(),
-                        Map.of("username", account.getUsername()));
+                if (!account.getDisplayName().equals(seed.displayName())) {
+                    account.updateIdentity(seed.username(), seed.displayName());
+                }
+                if (configuredPassword != null && !configuredPassword.isBlank()
+                        && !passwordEncoder.matches(configuredPassword, account.getPassword())) {
+                    account.updatePasswordHash(passwordEncoder.encode(configuredPassword));
+                    auditService.recordSystem("DEMO_ACCOUNT_PASSWORD_CONFIGURED", "UserAccount", account.getId(),
+                            Map.of("username", account.getUsername()));
+                }
             }
         }
+    }
+
+    private void migrateUsername(String oldUsername, String newUsername, String displayName) {
+        var oldAccount = accounts.findByUsernameIgnoreCase(oldUsername);
+        if (oldAccount.isEmpty()) return;
+
+        var newAccount = accounts.findByUsernameIgnoreCase(newUsername);
+        if (newAccount.isPresent() && !newAccount.get().getId().equals(oldAccount.get().getId())) {
+            throw new IllegalStateException("Cannot rename account because username already exists: " + newUsername);
+        }
+
+        oldAccount.get().updateIdentity(newUsername, displayName);
+        auditService.recordSystem("USER_ACCOUNT_RENAMED", "UserAccount", oldAccount.get().getId(), Map.of(
+                "from", oldUsername,
+                "to", newUsername
+        ));
     }
 
     private String generatePassword() {
