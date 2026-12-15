@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 
@@ -37,8 +38,12 @@ public class AssignmentController {
     }
 
     @GetMapping("/assignments")
-    public List<Dtos.AssignmentResponse> assignments() {
-        return assignments.findAll().stream()
+    public List<Dtos.AssignmentResponse> assignments(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Long classId) {
+        List<Dtos.AssignmentResponse> results = (StringUtils.hasText(search) || classId != null
+                ? assignments.searchAssignments(StringUtils.hasText(search) ? search.trim() : null, classId)
+                : assignments.findAll()).stream()
                 .map(a -> new Dtos.AssignmentResponse(
                         a.getId(),
                         a.getTitle(),
@@ -49,6 +54,7 @@ public class AssignmentController {
                         a.isAllowLate()
                 ))
                 .toList();
+        return results;
     }
 
     @GetMapping("/students")

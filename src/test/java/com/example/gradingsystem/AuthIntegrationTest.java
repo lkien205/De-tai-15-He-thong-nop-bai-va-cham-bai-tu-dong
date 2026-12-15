@@ -1,8 +1,10 @@
 package com.example.gradingsystem;
 
 import com.example.gradingsystem.model.Student;
+import com.example.gradingsystem.model.Assignment;
 import com.example.gradingsystem.model.UserAccount;
 import com.example.gradingsystem.model.UserRole;
+import com.example.gradingsystem.repository.AssignmentRepository;
 import com.example.gradingsystem.repository.StudentRepository;
 import com.example.gradingsystem.repository.UserAccountRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -36,6 +38,9 @@ class AuthIntegrationTest {
     private UserAccountRepository accounts;
 
     @Autowired
+    private AssignmentRepository assignments;
+
+    @Autowired
     private StudentRepository students;
 
     @Autowired
@@ -52,6 +57,42 @@ class AuthIntegrationTest {
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/auth/me"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @Transactional
+    void assignmentsCanBeSearchedByTitleAndDescription() throws Exception {
+        String marker = "FILTER-" + System.nanoTime();
+        Assignment assignment = assignments.saveAndFlush(new Assignment(
+                marker + " title",
+                "Description for " + marker
+        ));
+        String username = "auth-search-" + System.nanoTime();
+        accounts.saveAndFlush(new UserAccount(
+                username,
+                "Assignment search test",
+                passwordEncoder.encode("SearchTest123!"),
+                UserRole.ADMIN,
+                null
+        ));
+        CsrfDetails csrf = getCsrf();
+        MvcResult login = mockMvc.perform(post("/auth/login")
+                        .cookie(csrf.cookie())
+                        .header(csrf.headerName(), csrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new LoginBody(username, "SearchTest123!")
+                        )))
+                .andExpect(status().isOk())
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) login.getRequest().getSession(false);
+
+        mockMvc.perform(get("/assignments").param("search", marker.toLowerCase()).session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id", is(assignment.getId().intValue())));
+        mockMvc.perform(get("/assignments").param("search", "no-such-assignment").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(0)));
     }
 
     @Test
