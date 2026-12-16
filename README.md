@@ -73,6 +73,7 @@ DELETE /classes/{classId}/schedule/{eventId}
 PUT  /assignments/{assignmentId}/deadline
 GET  /audit-events?limit={1..500}&actor={username}&action={action}
 GET  /reports/dashboard?classId={id}
+GET  /reports/score-distribution?classId={id}
 GET  /reports/submissions.csv?classId={id}
 GET  /question-bank?search={prompt}&type={MULTIPLE_CHOICE|SHORT_ANSWER}
 POST /question-bank

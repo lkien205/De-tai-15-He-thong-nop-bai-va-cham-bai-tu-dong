@@ -15,6 +15,15 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     boolean existsByStudent_IdAndAssignment_IdAndContent(Long studentId, Long assignmentId, String content);
 
     @Query("""
+            select s.score from Submission s
+            left join s.assignment a
+            left join a.academicClass c
+            where s.score is not null
+              and (:classId is null or c.id = :classId)
+            """)
+    List<Integer> findGradedScores(@Param("classId") Long classId);
+
+    @Query("""
             select count(s) as total,
                    coalesce(sum(case when s.status = :submitted then 1 else 0 end), 0) as submitted,
                    coalesce(sum(case when s.status = :grading then 1 else 0 end), 0) as grading,

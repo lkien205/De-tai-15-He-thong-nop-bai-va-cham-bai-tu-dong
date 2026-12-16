@@ -1,5 +1,6 @@
 package com.example.gradingsystem.service;
 
+import com.example.gradingsystem.dto.ReportDtos;
 import com.example.gradingsystem.model.AcademicClass;
 import com.example.gradingsystem.model.Assignment;
 import com.example.gradingsystem.model.Student;
@@ -78,6 +79,20 @@ class ReportServiceTest {
         assertTrue(csv.contains("\"' =CMD()\""));
         assertTrue(csv.contains("\"'=SUM(1,1)\""));
         assertTrue(csv.contains("\"Good, \"\"work\"\"\""));
+    }
+
+    @Test
+    void scoreDistributionIncludesEmptyBandsAndCountsBoundaryScores() {
+        when(classes.existsById(7L)).thenReturn(true);
+        when(submissions.findGradedScores(7L)).thenReturn(List.of(0, 49, 50, 59, 60, 69, 70, 79, 80, 89, 90, 100));
+
+        var result = service.scoreDistribution(7L);
+
+        assertEquals(12, result.gradedSubmissions());
+        assertEquals(List.of(2L, 2L, 2L, 2L, 2L, 2L),
+                result.bands().stream().map(ReportDtos.ScoreBand::count).toList());
+        assertEquals("0-49", result.bands().get(0).range());
+        assertEquals("90-100", result.bands().get(5).range());
     }
 
     @Test

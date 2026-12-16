@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 @Service
 public class ReportService {
@@ -52,6 +54,34 @@ public class ReportService {
                 students.count(),
                 assignments.count(),
                 classes.count()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ReportDtos.ScoreDistributionResponse scoreDistribution(Long classId) {
+        validateClass(classId);
+        Map<String, Long> counts = new TreeMap<>();
+        counts.put("0-49", 0L);
+        counts.put("50-59", 0L);
+        counts.put("60-69", 0L);
+        counts.put("70-79", 0L);
+        counts.put("80-89", 0L);
+        counts.put("90-100", 0L);
+        List<Integer> scores = submissions.findGradedScores(classId);
+        for (Integer score : scores) {
+            String range = score < 50 ? "0-49"
+                    : score < 60 ? "50-59"
+                    : score < 70 ? "60-69"
+                    : score < 80 ? "70-79"
+                    : score < 90 ? "80-89"
+                    : "90-100";
+            counts.compute(range, (key, value) -> value + 1);
+        }
+        return new ReportDtos.ScoreDistributionResponse(
+                scores.size(),
+                counts.entrySet().stream()
+                        .map(entry -> new ReportDtos.ScoreBand(entry.getKey(), entry.getValue()))
+                        .toList()
         );
     }
 
