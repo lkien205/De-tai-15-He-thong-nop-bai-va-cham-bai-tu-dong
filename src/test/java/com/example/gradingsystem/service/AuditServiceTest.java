@@ -47,4 +47,17 @@ class AuditServiceTest {
         verify(events).findAllByOrderByOccurredAtDesc(captor.capture());
         assertEquals(1, captor.getValue().getPageSize());
     }
+
+    @Test
+    void auditSearchTrimsBlankFiltersAndBoundsPageSize() {
+        when(events.searchRecent(any(), any(), any())).thenReturn(
+                org.springframework.data.domain.Page.empty()
+        );
+
+        assertTrue(service.searchRecent(900, "  giangvien ", "  ").isEmpty());
+
+        var captor = org.mockito.ArgumentCaptor.forClass(org.springframework.data.domain.Pageable.class);
+        verify(events).searchRecent(eq("giangvien"), isNull(), captor.capture());
+        assertEquals(500, captor.getValue().getPageSize());
+    }
 }

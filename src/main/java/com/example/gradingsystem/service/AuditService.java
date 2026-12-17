@@ -63,6 +63,22 @@ public class AuditService {
         ).getContent();
     }
 
+    @Transactional(readOnly = true)
+    public List<AuditEvent> searchRecent(int limit, String actor, String action) {
+        int boundedLimit = Math.max(1, Math.min(limit, 500));
+        String actorFilter = clean(actor);
+        String actionFilter = clean(action);
+        return events.searchRecent(
+                actorFilter,
+                actionFilter,
+                PageRequest.of(0, boundedLimit)
+        ).getContent();
+    }
+
+    private String clean(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
     private String currentActor() {
         if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
             HttpServletRequest request = attributes.getRequest();
