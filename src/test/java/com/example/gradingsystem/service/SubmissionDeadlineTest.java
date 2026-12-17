@@ -67,4 +67,27 @@ class SubmissionDeadlineTest {
         assertEquals(2, submission.getLatePenaltyPerDaySnapshot());
         assertFalse(submission.isLate());
     }
+
+    @Test
+    void rejectsAnIdenticalSubmissionForTheSameStudentAndAssignment() {
+        Assignment assignment = new Assignment(
+                "Assignment",
+                "Description",
+                new AcademicClass(new Course("CS101", "Course", null), "CS101-A", "Class A", "Fall", "2026")
+        );
+        Student student = new Student("Student");
+        when(assignments.findById(1L)).thenReturn(Optional.of(assignment));
+        when(students.findById(2L)).thenReturn(Optional.of(student));
+        when(submissions.existsByStudent_IdAndAssignment_IdAndContent(isNull(), isNull(), eq("Answer")))
+                .thenReturn(true);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> service.create(1L, new Dtos.CreateSubmissionRequest(2L, " Answer "))
+        );
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        verify(submissions, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
 }
