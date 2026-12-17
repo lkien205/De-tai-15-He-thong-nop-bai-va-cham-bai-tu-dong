@@ -36,8 +36,19 @@ public class QuestionBankService {
     }
 
     @Transactional(readOnly = true)
-    public List<QuestionBankDtos.QuestionResponse> listQuestions() {
-        return questions.findAllByOrderByIdDesc().stream().map(this::toQuestionResponse).toList();
+    public List<QuestionBankDtos.QuestionResponse> listQuestions(String search, QuestionType type) {
+        String query = search == null ? "" : search.trim();
+        List<QuestionBankItem> matches;
+        if (query.isEmpty() && type == null) {
+            matches = questions.findAllByOrderByIdDesc();
+        } else if (query.isEmpty()) {
+            matches = questions.findByTypeOrderByIdDesc(type);
+        } else if (type == null) {
+            matches = questions.findByPromptContainingIgnoreCaseOrderByIdDesc(query);
+        } else {
+            matches = questions.findByPromptContainingIgnoreCaseAndTypeOrderByIdDesc(query, type);
+        }
+        return matches.stream().map(this::toQuestionResponse).toList();
     }
 
     public QuestionBankDtos.QuestionResponse createQuestion(QuestionBankDtos.QuestionRequest request) {

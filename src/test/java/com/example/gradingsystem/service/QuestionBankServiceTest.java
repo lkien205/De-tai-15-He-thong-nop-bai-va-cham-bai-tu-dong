@@ -59,6 +59,24 @@ class QuestionBankServiceTest {
     }
 
     @Test
+    void filtersQuestionListByPromptAndQuestionType() {
+        QuestionBankItem item = new QuestionBankItem(
+                "Binary search", QuestionType.SHORT_ANSWER, List.of(), "Divide the range", 5
+        );
+        when(questions.findByPromptContainingIgnoreCaseAndTypeOrderByIdDesc(
+                "binary", QuestionType.SHORT_ANSWER
+        )).thenReturn(List.of(item));
+
+        var result = service.listQuestions(" binary ", QuestionType.SHORT_ANSWER);
+
+        assertEquals(1, result.size());
+        assertEquals("Binary search", result.get(0).prompt());
+        verify(questions).findByPromptContainingIgnoreCaseAndTypeOrderByIdDesc(
+                "binary", QuestionType.SHORT_ANSWER
+        );
+    }
+
+    @Test
     void appendsQuestionAfterHighestExistingPosition() {
         ExamTemplate template = mock(ExamTemplate.class);
         QuestionBankItem question = mock(QuestionBankItem.class);
