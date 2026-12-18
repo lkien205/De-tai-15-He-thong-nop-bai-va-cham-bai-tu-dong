@@ -24,6 +24,28 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     List<Integer> findGradedScores(@Param("classId") Long classId);
 
     @Query("""
+            select s.student.id as studentId,
+                   s.student.name as studentName,
+                   count(s.id) as gradedSubmissions,
+                   avg(s.score) as averageScore
+            from Submission s
+            left join s.assignment a
+            left join a.academicClass c
+            where s.score is not null
+              and (:classId is null or c.id = :classId)
+            group by s.student.id, s.student.name
+            order by avg(s.score) desc, count(s.id) desc, s.student.name asc
+            """)
+    List<StudentPerformance> findStudentRankings(@Param("classId") Long classId);
+
+    interface StudentPerformance {
+        Long getStudentId();
+        String getStudentName();
+        Long getGradedSubmissions();
+        Double getAverageScore();
+    }
+
+    @Query("""
             select count(s) as total,
                    coalesce(sum(case when s.status = :submitted then 1 else 0 end), 0) as submitted,
                    coalesce(sum(case when s.status = :grading then 1 else 0 end), 0) as grading,

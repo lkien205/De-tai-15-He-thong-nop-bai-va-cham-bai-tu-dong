@@ -86,6 +86,19 @@ public class ReportService {
     }
 
     @Transactional(readOnly = true)
+    public List<ReportDtos.StudentRankingResponse> studentRankings(Long classId) {
+        validateClass(classId);
+        return submissions.findStudentRankings(classId).stream()
+                .map(student -> new ReportDtos.StudentRankingResponse(
+                        student.getStudentId(),
+                        student.getStudentName(),
+                        student.getGradedSubmissions(),
+                        student.getAverageScore()
+                ))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public String submissionsCsv(Long classId) {
         validateClass(classId);
         List<Submission> records = classId == null

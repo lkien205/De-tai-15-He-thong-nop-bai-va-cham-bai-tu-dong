@@ -19,4 +19,11 @@ public class ReportDtos {
     public record ScoreDistributionResponse(long gradedSubmissions, List<ScoreBand> bands) {}
 
     public record ScoreBand(String range, long count) {}
+
+    public record StudentRankingResponse(
+            Long studentId,
+            String studentName,
+            long gradedSubmissions,
+            double averageScore
+    ) {}
 }
