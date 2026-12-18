@@ -33,6 +33,12 @@ public class ReportController {
         return reports.scoreDistribution(classId);
     }
 
+    @GetMapping("/reports/student-rankings")
+    public java.util.List<ReportDtos.StudentRankingResponse> studentRankings(
+            @RequestParam(required = false) Long classId) {
+        return reports.studentRankings(classId);
+    }
+
     @GetMapping(value = "/reports/submissions.csv", produces = "text/csv")
     public ResponseEntity<byte[]> exportSubmissions(
             @RequestParam(required = false) Long classId) {

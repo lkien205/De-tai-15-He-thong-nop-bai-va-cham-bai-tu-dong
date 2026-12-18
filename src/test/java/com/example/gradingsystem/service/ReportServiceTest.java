@@ -96,6 +96,25 @@ class ReportServiceTest {
     }
 
     @Test
+    void studentRankingsIncludeOnlyGradedStudentsInRepositoryOrder() {
+        when(classes.existsById(7L)).thenReturn(true);
+        SubmissionRepository.StudentPerformance performance =
+                mock(SubmissionRepository.StudentPerformance.class);
+        when(performance.getStudentId()).thenReturn(2L);
+        when(performance.getStudentName()).thenReturn("Student Two");
+        when(performance.getGradedSubmissions()).thenReturn(4L);
+        when(performance.getAverageScore()).thenReturn(87.5);
+        when(submissions.findStudentRankings(7L)).thenReturn(List.of(performance));
+
+        var result = service.studentRankings(7L);
+
+        assertEquals(1, result.size());
+        assertEquals(2L, result.get(0).studentId());
+        assertEquals(87.5, result.get(0).averageScore());
+        verify(submissions).findStudentRankings(7L);
+    }
+
+    @Test
     void dashboardRejectsUnknownClassFilter() {
         when(classes.existsById(404L)).thenReturn(false);
 
