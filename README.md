@@ -49,6 +49,7 @@ GET  /assignments?search={title-or-description}&classId={id}
 GET  /students
 POST /assignments/{id}/submissions
 GET  /submissions/{id}
+PUT  /submissions/{id}/grade
 GET  /students/{studentId}/submissions
 
 GET  /courses

@@ -14,6 +14,11 @@ public class Dtos {
             @NotBlank String content
     ) {}
 
+    public record ManualGradeRequest(
+            @Min(0) @Max(100) int score,
+            @NotBlank String feedback
+    ) {}
+
     public record AssignmentResponse(
             Long id,
             String title,

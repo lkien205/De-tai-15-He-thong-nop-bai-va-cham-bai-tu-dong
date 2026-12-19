@@ -9,6 +9,7 @@ import com.example.gradingsystem.repository.AssignmentRepository;
 import com.example.gradingsystem.repository.SubmissionRepository;
 import com.example.gradingsystem.repository.StudentRepository;
 import com.example.gradingsystem.service.SubmissionService;
+import com.example.gradingsystem.service.ManualGradingService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.context.annotation.Profile;
@@ -26,15 +27,18 @@ public class AssignmentController {
     private final StudentRepository students;
     private final SubmissionRepository submissionRepository;
     private final SubmissionService submissions;
+    private final ManualGradingService manualGrading;
 
     public AssignmentController(AssignmentRepository assignments,
                                 StudentRepository students,
                                 SubmissionRepository submissionRepository,
-                                SubmissionService submissions) {
+                                SubmissionService submissions,
+                                ManualGradingService manualGrading) {
         this.assignments = assignments;
         this.students = students;
         this.submissionRepository = submissionRepository;
         this.submissions = submissions;
+        this.manualGrading = manualGrading;
     }
 
     @GetMapping("/assignments")
@@ -102,6 +106,13 @@ public class AssignmentController {
             @AuthenticationPrincipal UserAccount account) {
         requireStudentAccess(account, studentId);
         return submissions.findByStudent(studentId).stream().map(this::toResponse).toList();
+    }
+
+    @PutMapping("/submissions/{id}/grade")
+    public Dtos.SubmissionResponse manualGrade(
+            @PathVariable Long id,
+            @Valid @RequestBody Dtos.ManualGradeRequest request) {
+        return toResponse(manualGrading.grade(id, request));
     }
 
     private void requireStudentAccess(UserAccount account, Long studentId) {
