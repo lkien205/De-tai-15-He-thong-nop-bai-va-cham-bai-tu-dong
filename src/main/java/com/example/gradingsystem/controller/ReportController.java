@@ -2,6 +2,7 @@ package com.example.gradingsystem.controller;
 
 import com.example.gradingsystem.dto.ReportDtos;
 import com.example.gradingsystem.service.ReportService;
+import com.example.gradingsystem.service.SubmissionSimilarityService;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -16,9 +17,11 @@ import java.nio.charset.StandardCharsets;
 @Profile("api")
 public class ReportController {
     private final ReportService reports;
+    private final SubmissionSimilarityService similarity;
 
-    public ReportController(ReportService reports) {
+    public ReportController(ReportService reports, SubmissionSimilarityService similarity) {
         this.reports = reports;
+        this.similarity = similarity;
     }
 
     @GetMapping("/reports/dashboard")
@@ -37,6 +40,12 @@ public class ReportController {
     public java.util.List<ReportDtos.StudentRankingResponse> studentRankings(
             @RequestParam(required = false) Long classId) {
         return reports.studentRankings(classId);
+    }
+
+    @GetMapping("/reports/submission-similarity")
+    public java.util.List<com.example.gradingsystem.dto.SimilarityDtos.SimilarityResponse> similarSubmissions(
+            @RequestParam Long assignmentId) {
+        return similarity.findSimilarSubmissions(assignmentId);
     }
 
     @GetMapping(value = "/reports/submissions.csv", produces = "text/csv")
