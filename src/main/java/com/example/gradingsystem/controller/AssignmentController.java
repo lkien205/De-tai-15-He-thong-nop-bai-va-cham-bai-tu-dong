@@ -15,13 +15,17 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.util.StringUtils;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 
 import java.util.List;
 
 @RestController
 @Profile("api")
+@Validated
 public class AssignmentController {
     private final AssignmentRepository assignments;
     private final StudentRepository students;
@@ -106,6 +110,23 @@ public class AssignmentController {
             @AuthenticationPrincipal UserAccount account) {
         requireStudentAccess(account, studentId);
         return submissions.findByStudent(studentId).stream().map(this::toResponse).toList();
+    }
+
+    @GetMapping("/students/{studentId}/submissions/page")
+    public Dtos.SubmissionPageResponse studentSubmissionPage(
+            @PathVariable Long studentId,
+            @AuthenticationPrincipal UserAccount account,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        requireStudentAccess(account, studentId);
+        var result = submissions.findByStudent(studentId, page, size);
+        return new Dtos.SubmissionPageResponse(
+                result.getContent().stream().map(this::toResponse).toList(),
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages()
+        );
     }
 
     @PutMapping("/submissions/{id}/grade")

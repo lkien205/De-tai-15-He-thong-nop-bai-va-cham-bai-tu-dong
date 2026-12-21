@@ -12,6 +12,8 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -66,5 +68,15 @@ public class SubmissionService {
             throw new IllegalArgumentException("Student not found: " + studentId);
         }
         return submissions.findByStudentIdOrderBySubmittedAtDesc(studentId);
+    }
+
+    public Page<Submission> findByStudent(Long studentId, int page, int size) {
+        if (!students.existsById(studentId)) {
+            throw new IllegalArgumentException("Student not found: " + studentId);
+        }
+        return submissions.findByStudent_IdOrderBySubmittedAtDesc(
+                studentId,
+                PageRequest.of(page, size)
+        );
     }
 }

@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
 import java.time.Instant;
+import java.util.List;
 
 public class Dtos {
     public record CreateSubmissionRequest(
@@ -45,6 +46,14 @@ public class Dtos {
             Instant dueAt,
             String feedback,
             Instant gradedAt
+    ) {}
+
+    public record SubmissionPageResponse(
+            List<SubmissionResponse> submissions,
+            int page,
+            int size,
+            long totalElements,
+            int totalPages
     ) {}
 
     public record AssignmentDeadlineRequest(
