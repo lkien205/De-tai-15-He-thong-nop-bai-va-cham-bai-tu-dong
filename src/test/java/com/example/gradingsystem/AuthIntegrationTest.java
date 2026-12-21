@@ -133,6 +133,15 @@ class AuthIntegrationTest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/reports/dashboard").session(session))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/submissions/1/grade")
+                        .session(session)
+                        .cookie(csrf.cookie())
+                        .header(csrf.headerName(), csrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new com.example.gradingsystem.dto.Dtos.ManualGradeRequest(80, "Reviewed")
+                        )))
+                .andExpect(status().isForbidden());
         mockMvc.perform(post("/auth/logout")
                         .session(session)
                         .cookie(csrf.cookie())

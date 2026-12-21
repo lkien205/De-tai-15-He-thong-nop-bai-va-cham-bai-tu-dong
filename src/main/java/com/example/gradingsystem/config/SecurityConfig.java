@@ -47,6 +47,7 @@ public class SecurityConfig {
                                 "/question-bank/**", "/exam-templates/**",
                                 "/courses/**", "/classes/**", "/teachers/**"
                         ).hasAnyRole("TEACHER", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/submissions/*/grade").hasAnyRole("TEACHER", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/assignments/*/deadline")
                         .hasAnyRole("TEACHER", "ADMIN")
                         .anyRequest().authenticated())
