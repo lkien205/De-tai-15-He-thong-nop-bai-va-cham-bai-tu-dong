@@ -11,6 +11,7 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     List<Submission> findByStudentIdOrderBySubmittedAtDesc(Long studentId);
     List<Submission> findAllByOrderBySubmittedAtDesc();
     List<Submission> findByAssignment_AcademicClass_IdOrderBySubmittedAtDesc(Long classId);
+    List<Submission> findByAssignment_IdOrderBySubmittedAtDesc(Long assignmentId);
     long countByStudent_Id(Long studentId);
     boolean existsByStudent_IdAndAssignment_IdAndContent(Long studentId, Long assignmentId, String content);
 
