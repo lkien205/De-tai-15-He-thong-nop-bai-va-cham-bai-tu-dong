@@ -46,6 +46,7 @@ GET  /auth/me
 POST /auth/change-password
 POST /auth/logout
 GET  /assignments?search={title-or-description}&classId={id}
+GET  /assignments/upcoming?days={1..30}
 GET  /students
 POST /assignments/{id}/submissions
 GET  /submissions/{id}

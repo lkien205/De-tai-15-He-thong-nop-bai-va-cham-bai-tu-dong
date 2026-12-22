@@ -2,6 +2,7 @@ package com.example.gradingsystem;
 
 import com.example.gradingsystem.model.Student;
 import com.example.gradingsystem.model.Assignment;
+import java.time.Instant;
 import com.example.gradingsystem.model.UserAccount;
 import com.example.gradingsystem.model.UserRole;
 import com.example.gradingsystem.repository.AssignmentRepository;
@@ -93,6 +94,49 @@ class AuthIntegrationTest {
         mockMvc.perform(get("/assignments").param("search", "no-such-assignment").session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(0)));
+    }
+
+    @Test
+    @Transactional
+    void upcomingAssignmentListOnlyIncludesDeadlinesInRequestedWindow() throws Exception {
+        Instant now = Instant.now();
+        Assignment upcoming = new Assignment("Upcoming " + System.nanoTime(), "Due soon");
+        upcoming.updateDeadline(now.plusSeconds(3600), 0, true);
+        Assignment expired = new Assignment("Expired " + System.nanoTime(), "Already due");
+        expired.updateDeadline(now.minusSeconds(3600), 0, true);
+        Assignment later = new Assignment("Later " + System.nanoTime(), "Due later");
+        later.updateDeadline(now.plusSeconds(30 * 86400L), 0, true);
+        assignments.saveAllAndFlush(java.util.List.of(upcoming, expired, later));
+        String username = "auth-upcoming-" + System.nanoTime();
+        accounts.saveAndFlush(new UserAccount(
+                username,
+                "Assignment deadline test",
+                passwordEncoder.encode("DeadlineTest123!"),
+                UserRole.ADMIN,
+                null
+        ));
+        CsrfDetails csrf = getCsrf();
+        MvcResult login = mockMvc.perform(post("/auth/login")
+                        .cookie(csrf.cookie())
+                        .header(csrf.headerName(), csrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new LoginBody(username, "DeadlineTest123!")
+                        )))
+                .andExpect(status().isOk())
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) login.getRequest().getSession(false);
+
+        mockMvc.perform(get("/assignments/upcoming").param("days", "7").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id", is(upcoming.getId().intValue())))
+                .andExpect(jsonPath("$[*].id", org.hamcrest.Matchers.hasItem(upcoming.getId().intValue())))
+                .andExpect(jsonPath("$[*].id", org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.hasItem(expired.getId().intValue())
+                )))
+                .andExpect(jsonPath("$[*].id", org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.hasItem(later.getId().intValue())
+                )));
     }
 
     @Test

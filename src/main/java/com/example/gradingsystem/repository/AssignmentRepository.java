@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
+import java.time.Instant;
 
 public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     boolean existsByTitle(String title);
@@ -21,4 +22,6 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
             order by assignment.title asc
             """)
     List<Assignment> searchAssignments(@Param("search") String search, @Param("classId") Long classId);
+
+    List<Assignment> findByDueAtBetweenOrderByDueAtAsc(Instant start, Instant end);
 }

@@ -22,6 +22,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
 import java.util.List;
+import java.time.Instant;
 
 @RestController
 @Profile("api")
@@ -63,6 +64,23 @@ public class AssignmentController {
                 ))
                 .toList();
         return results;
+    }
+
+    @GetMapping("/assignments/upcoming")
+    public List<Dtos.AssignmentResponse> upcomingAssignments(
+            @RequestParam(defaultValue = "7") @Min(1) @Max(30) int days) {
+        Instant now = Instant.now();
+        return assignments.findByDueAtBetweenOrderByDueAtAsc(now, now.plusSeconds(days * 86400L)).stream()
+                .map(a -> new Dtos.AssignmentResponse(
+                        a.getId(),
+                        a.getTitle(),
+                        a.getDescription(),
+                        a.getAcademicClass() == null ? null : a.getAcademicClass().getId(),
+                        a.getDueAt(),
+                        a.getLatePenaltyPerDay(),
+                        a.isAllowLate()
+                ))
+                .toList();
     }
 
     @GetMapping("/students")
