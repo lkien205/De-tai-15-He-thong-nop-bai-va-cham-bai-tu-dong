@@ -2,6 +2,8 @@ package com.example.gradingsystem.repository;
 
 import com.example.gradingsystem.model.Submission;
 import com.example.gradingsystem.model.SubmissionStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -9,6 +11,7 @@ import java.util.List;
 
 public interface SubmissionRepository extends JpaRepository<Submission, Long> {
     List<Submission> findByStudentIdOrderBySubmittedAtDesc(Long studentId);
+    Page<Submission> findByStudent_IdOrderBySubmittedAtDesc(Long studentId, Pageable pageable);
     List<Submission> findAllByOrderBySubmittedAtDesc();
     List<Submission> findByAssignment_AcademicClass_IdOrderBySubmittedAtDesc(Long classId);
     List<Submission> findByAssignment_IdOrderBySubmittedAtDesc(Long assignmentId);

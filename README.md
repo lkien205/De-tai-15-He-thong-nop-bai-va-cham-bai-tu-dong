@@ -51,6 +51,7 @@ POST /assignments/{id}/submissions
 GET  /submissions/{id}
 PUT  /submissions/{id}/grade
 GET  /students/{studentId}/submissions
+GET  /students/{studentId}/submissions/page?page={0-based}&size={1..100}
 
 GET  /courses
 POST /courses

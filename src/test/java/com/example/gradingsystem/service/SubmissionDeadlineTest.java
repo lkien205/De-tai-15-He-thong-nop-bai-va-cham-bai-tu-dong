@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.data.domain.PageImpl;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -89,5 +90,19 @@ class SubmissionDeadlineTest {
         assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
         verify(submissions, never()).save(any());
         verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void studentSubmissionHistorySupportsBoundedPages() {
+        when(students.existsById(2L)).thenReturn(true);
+        when(submissions.findByStudent_IdOrderBySubmittedAtDesc(eq(2L), any()))
+                .thenReturn(new PageImpl<>(java.util.List.of(), org.springframework.data.domain.PageRequest.of(1, 5), 12));
+
+        var result = service.findByStudent(2L, 1, 5);
+
+        assertEquals(1, result.getNumber());
+        assertEquals(5, result.getSize());
+        assertEquals(12, result.getTotalElements());
+        assertEquals(3, result.getTotalPages());
     }
 }
