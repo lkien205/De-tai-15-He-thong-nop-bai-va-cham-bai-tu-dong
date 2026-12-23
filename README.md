@@ -137,7 +137,7 @@ Tab `Ngân hàng câu hỏi` quản lý câu hỏi trắc nghiệm/tự luận n
 Khi PostgreSQL và RabbitMQ đang chạy (ví dụ bằng Compose), chạy:
 
 ```powershell
-.\mvnw.cmd '-Duser.timezone=UTC' -B test
+.\mvnw.cmd test
 ```
 
 Bộ test kiểm tra khởi động API và các trạng thái/kết quả của quy tắc chấm giả lập.
