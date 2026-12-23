@@ -170,7 +170,7 @@ $submission = Invoke-JsonUtf8 `
     -Method "POST" `
     -Body @{
         studentId = $StudentId
-        content = "Explain algorithm with code and test result"
+        content = "Explain algorithm with code and test result. Check run $([Guid]::NewGuid().ToString('N'))"
     }
 
 if ($submission.status -ne "SUBMITTED") {
