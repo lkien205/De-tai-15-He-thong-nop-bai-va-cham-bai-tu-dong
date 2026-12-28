@@ -21,7 +21,7 @@ services:
       - "5672:5672"
       - "15672:15672"
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -32,11 +32,12 @@ services:
     ports:
       - "8080:8080"
     environment:
-      SPRING_PROFILES_ACTIVE: api
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/grading_db
-      SPRING_DATASOURCE_USERNAME: grading
-      SPRING_DATASOURCE_PASSWORD: grading
-      SPRING_RABBITMQ_HOST: rabbitmq
+      APP_MODE: api
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=grading_db;Username=grading;Password=grading
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Port: 5672
+      RabbitMq__Username: guest
+      RabbitMq__Password: guest
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
     depends_on:
       postgres:
@@ -46,13 +47,13 @@ services:
 
   grading-worker:
     image: grading-system:local
+    command: ["worker"]
     environment:
-      SPRING_PROFILES_ACTIVE: worker
-      SPRING_MAIN_WEB_APPLICATION_TYPE: none
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/grading_db
-      SPRING_DATASOURCE_USERNAME: grading
-      SPRING_DATASOURCE_PASSWORD: grading
-      SPRING_RABBITMQ_HOST: rabbitmq
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=grading_db;Username=grading;Password=grading
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Port: 5672
+      RabbitMq__Username: guest
+      RabbitMq__Password: guest
     depends_on:
       postgres:
         condition: service_healthy
@@ -64,15 +65,13 @@ services:
     ports:
       - "8081:8081"
     environment:
-      SPRING_PROFILES_ACTIVE: notification
-      SERVER_PORT: 8081
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/grading_db
-      SPRING_DATASOURCE_USERNAME: grading
-      SPRING_DATASOURCE_PASSWORD: grading
-      SPRING_RABBITMQ_HOST: rabbitmq
+      APP_MODE: notification
+      PORT: 8081
+      RabbitMq__Host: rabbitmq
+      RabbitMq__Port: 5672
+      RabbitMq__Username: guest
+      RabbitMq__Password: guest
     depends_on:
-      postgres:
-        condition: service_healthy
       rabbitmq:
         condition: service_healthy
 

@@ -1,11 +1,15 @@
-FROM maven:3.9.9-eclipse-temurin-17 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /workspace
-COPY pom.xml .
-COPY src ./src
-RUN mvn -B -DskipTests package
+COPY GradingSystem.csproj .
+RUN dotnet restore GradingSystem.csproj
+COPY Program.cs .
+COPY Backend ./Backend
+COPY wwwroot ./wwwroot
+RUN dotnet publish GradingSystem.csproj -c Release --no-restore -o /publish
 
-FROM eclipse-temurin:17-jre
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
-COPY --from=build /workspace/target/grading-system-0.0.1-SNAPSHOT.jar app.jar
+COPY --from=build /publish .
+COPY --from=build /workspace/wwwroot ./wwwroot
 EXPOSE 8080
-ENTRYPOINT ["java","-jar","/app/app.jar"]
+ENTRYPOINT ["dotnet", "GradingSystem.dll"]

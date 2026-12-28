@@ -12,7 +12,8 @@ Student Client -> API -> RabbitMQ -> Grading Worker -> RabbitMQ
 
 ## Công nghệ
 
-- Java 17, Spring Boot 3.5
+- C# 14, ASP.NET Core 10
+- Entity Framework Core 10, Npgsql
 - PostgreSQL
 - RabbitMQ
 - Docker Compose
@@ -35,7 +36,7 @@ Compose chạy riêng các service:
 - RabbitMQ Management: http://localhost:15672 (guest / guest)
 - PostgreSQL: localhost:5432
 
-API, Grading Worker và Notification Service là ba container độc lập, dùng chung image ứng dụng và kết nối tới PostgreSQL/RabbitMQ. Khi tắt, dùng `Ctrl+C`; dữ liệu database được giữ trong volume `postgres_data`. Có thể chạy nền bằng `docker compose up --build --remove-orphans -d`.
+API, Grading Worker và Notification Service là ba container C# độc lập, dùng chung image ASP.NET Core 10 và kết nối tới PostgreSQL/RabbitMQ. Khi tắt, dùng `Ctrl+C`; dữ liệu database được giữ trong volume `postgres_data`. Có thể chạy nền bằng `docker compose up --build --remove-orphans -d`.
 
 ## API
 
@@ -137,10 +138,10 @@ Tab `Ngân hàng câu hỏi` quản lý câu hỏi trắc nghiệm/tự luận n
 Khi PostgreSQL và RabbitMQ đang chạy (ví dụ bằng Compose), chạy:
 
 ```powershell
-.\mvnw.cmd test
+dotnet test tests\GradingSystem.Tests\GradingSystem.Tests.csproj
 ```
 
-Bộ test kiểm tra khởi động API và các trạng thái/kết quả của quy tắc chấm giả lập.
+Lệnh trên restore dependency, biên dịch backend C# và chạy các kiểm thử quy tắc chấm cùng đăng ký API. Chạy kiểm tra tích hợp trên các container bằng `.\check-system.ps1`.
 
 ## Kiểm tra nhanh toàn hệ thống
 

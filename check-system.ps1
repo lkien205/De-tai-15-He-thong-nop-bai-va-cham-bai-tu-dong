@@ -133,6 +133,9 @@ if ($null -eq $session) {
 if ($session.role -notin @("ADMIN", "TEACHER")) {
     throw "The system check requires an admin or teacher account; '$username' has role '$($session.role)'."
 }
+ $csrf = Invoke-JsonUtf8 "http://localhost:8080/auth/csrf"
+$script:CsrfHeaderName = $csrf.headerName
+$script:CsrfToken = $csrf.token
 Write-Host "PASS: Logged in as $username with role $($session.role)."
 
 $assignments = @(Invoke-JsonUtf8 "http://localhost:8080/assignments")
