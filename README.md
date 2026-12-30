@@ -1,4 +1,9 @@
 # Hệ thống nộp bài và chấm bài tự động
+- Sinh viên thực hiện: Lục Văn Kiên
+- Lớp: CNTT K23A
+- Mã sinh viên: DTC245200474
+- Giảng viên hướng dẫn: Nguyễn Toàn Thắng
+- Đề tài: Đề 15 Hệ thống nộp bài và chấm bài tự động
 
 Hệ thống minh họa luồng:
 
